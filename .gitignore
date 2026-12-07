@@ -40,3 +40,23 @@
 !tests/
 !tests/**/
 !tests/**/*.yml
+
+# Frontend source and lockfile (build outputs and dependencies remain ignored)
+!web/
+!web/**/
+!web/*.json
+!web/*.yaml
+!web/*.ts
+!web/*.html
+!web/src/**/*.ts
+!web/src/**/*.tsx
+!web/src/*.tsx
+!web/src/*.css
+web/node_modules/
+web/dist/
+
+!deploy/
+!deploy/*.conf
+!web/Dockerfile
+!web/.dockerignore
+!.dockerignore

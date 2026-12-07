@@ -70,10 +70,19 @@ func (c *commandServiceImpl) StoreNewAsset(cmd StoreNewAssetCommand) (*asset.Ass
 		}
 	}()
 
+	calculatedChecksum, err := c.calculator.CalculateChecksum(hasher)
+	if err != nil {
+		return nil, fmt.Errorf("failed to calculate checksum for url=%s: %w", cmd.URL, err)
+	}
+
+	checksum := cmd.Checksum
+	if checksum == "" {
+		checksum = calculatedChecksum
+	}
 	registeredAsset, err := asset.NewAsset(
 		assetURL.String(),
 		uint64(bytesWritten),
-		cmd.Checksum,
+		checksum,
 		cmd.Algorithm,
 		mimeType,
 	)
@@ -81,14 +90,11 @@ func (c *commandServiceImpl) StoreNewAsset(cmd StoreNewAssetCommand) (*asset.Ass
 		return nil, fmt.Errorf("failed to create new asset for url=%s: %w", cmd.URL, err)
 	}
 
-	calculatedChecksum, err := c.calculator.CalculateChecksum(hasher)
-	if err != nil {
-		return nil, fmt.Errorf("failed to calculate checksum for url=%s for asset id=%s: %w", cmd.URL, registeredAsset.ID.String(), err)
-	}
-
-	err = registeredAsset.CompareChecksum(calculatedChecksum)
-	if err != nil {
-		return nil, fmt.Errorf("failed to validate checksum: %w", err)
+	if cmd.Checksum != "" {
+		err = registeredAsset.CompareChecksum(calculatedChecksum)
+		if err != nil {
+			return nil, fmt.Errorf("failed to validate checksum: %w", err)
+		}
 	}
 
 	err = c.repository.CreateAsset(registeredAsset)

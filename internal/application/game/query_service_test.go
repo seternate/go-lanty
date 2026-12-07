@@ -12,11 +12,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"github.com/seternate/go-lanty/internal/application/asset"
 	domainasset "github.com/seternate/go-lanty/internal/domain/asset"
 	domainerr "github.com/seternate/go-lanty/internal/domain/error"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func setupQueryServiceTest(t *testing.T) (*queryServiceImpl, sqlmock.Sqlmock, *mockAssetServiceForQuery, *mockAssetServiceForQuery, func()) {
@@ -27,12 +27,12 @@ func setupQueryServiceTest(t *testing.T) (*queryServiceImpl, sqlmock.Sqlmock, *m
 	iconServiceMock := newMockAssetServiceForQuery()
 	blobServiceMock := newMockAssetServiceForQuery()
 	iconQueryService := &mockAssetQueryServiceForGame{
-		getFunc:       iconServiceMock.getAssetFunc,
+		getFunc:        iconServiceMock.getAssetFunc,
 		getContentFunc: iconServiceMock.getContentFunc,
 	}
 	iconCommandService := &mockAssetCommandServiceForGame{}
 	blobQueryService := &mockAssetQueryServiceForGame{
-		getFunc:       blobServiceMock.getAssetFunc,
+		getFunc:        blobServiceMock.getAssetFunc,
 		getContentFunc: blobServiceMock.getContentFunc,
 	}
 	blobCommandService := &mockAssetCommandServiceForGame{}
@@ -47,20 +47,26 @@ func setupQueryServiceTest(t *testing.T) (*queryServiceImpl, sqlmock.Sqlmock, *m
 	return service, mock, iconServiceMock, blobServiceMock, cleanup
 }
 
+func emptyLaunchSpecRows() *sqlmock.Rows {
+	return sqlmock.NewRows([]string{
+		"launch_game_slug", "launch_spec_id", "launch_mode", "launch_executable_path_relative",
+	})
+}
+
 type mockAssetServiceForQuery struct {
-	getAssetFunc    func(id uuid.UUID) (*asset.AssetView, error)
-	getContentFunc  func(id uuid.UUID) (io.ReadCloser, error)
+	getAssetFunc   func(id uuid.UUID) (*asset.AssetView, error)
+	getContentFunc func(id uuid.UUID) (io.ReadCloser, error)
 }
 
 func newMockAssetServiceForQuery() *mockAssetServiceForQuery {
 	return &mockAssetServiceForQuery{
 		getAssetFunc: func(id uuid.UUID) (*asset.AssetView, error) {
 			return &asset.AssetView{
-				ID:       id,
-				Size:     100,
-				Checksum: "checksum",
+				ID:        id,
+				Size:      100,
+				Checksum:  "checksum",
 				Algorithm: "md5",
-				MimeType: "image/png",
+				MimeType:  "image/png",
 			}, nil
 		},
 		getContentFunc: func(id uuid.UUID) (io.ReadCloser, error) {
@@ -71,7 +77,7 @@ func newMockAssetServiceForQuery() *mockAssetServiceForQuery {
 
 func (m *mockAssetServiceForQuery) Query() asset.QueryService {
 	return &mockAssetQueryServiceForGame{
-		getFunc:       m.getAssetFunc,
+		getFunc:        m.getAssetFunc,
 		getContentFunc: m.getContentFunc,
 	}
 }
@@ -91,7 +97,7 @@ func (m *mockAssetCommandServiceForGame) DeleteAsset(id uuid.UUID) error {
 }
 
 type mockAssetQueryServiceForGame struct {
-	getFunc       func(id uuid.UUID) (*asset.AssetView, error)
+	getFunc        func(id uuid.UUID) (*asset.AssetView, error)
 	getContentFunc func(id uuid.UUID) (io.ReadCloser, error)
 }
 
@@ -109,44 +115,35 @@ func TestQueryService_GetGames(t *testing.T) {
 		defer cleanup()
 
 		rows := sqlmock.NewRows([]string{
-			"game_slug", "game_name", "game_created_at",
-			"exec_id", "exec_game_slug", "exec_role", "exec_path", "exec_requires_admin", "exec_format", "exec_arg_seperator", "exec_created_at",
-			"arg_id", "arg_game_exec_id", "arg_role", "arg_name", "arg_required", "arg_enabled", "arg_format", "arg_separator", "arg_arg", "arg_description",
-			"arg_default_string", "arg_default_bool", "arg_default_int", "arg_default_float", "arg_enums", "arg_min_int", "arg_max_int",
-			"arg_min_float", "arg_max_float", "arg_float_precision", "arg_order_index", "arg_created_at",
+			"game_slug", "game_name", "installed_file_size", "detection_file_paths", "detection_folder_paths",
+			"icon_hash", "blob_hash", "game_created_at",
 		})
-
-		mock.ExpectQuery(`SELECT`).WillReturnRows(rows)
+		mock.ExpectQuery("SELECT").WillReturnRows(rows)
 
 		games, err := service.GetGames()
 		require.NoError(t, err)
 		assert.Empty(t, games)
-
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("single game without execs", func(t *testing.T) {
+	t.Run("one game", func(t *testing.T) {
 		service, mock, _, _, cleanup := setupQueryServiceTest(t)
 		defer cleanup()
 
 		createdAt := time.Now()
 		rows := sqlmock.NewRows([]string{
-			"game_slug", "game_name", "game_created_at",
-			"exec_id", "exec_game_slug", "exec_role", "exec_path", "exec_requires_admin", "exec_format", "exec_arg_seperator", "exec_created_at",
-			"arg_id", "arg_game_exec_id", "arg_role", "arg_name", "arg_required", "arg_enabled", "arg_format", "arg_separator", "arg_arg", "arg_description",
-			"arg_default_string", "arg_default_bool", "arg_default_int", "arg_default_float", "arg_enums", "arg_min_int", "arg_max_int",
-			"arg_min_float", "arg_max_float", "arg_float_precision", "arg_order_index", "arg_created_at",
-		}).AddRow("test-game", "Test Game", createdAt, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
-
-		mock.ExpectQuery(`SELECT`).WillReturnRows(rows)
+			"game_slug", "game_name", "installed_file_size", "detection_file_paths", "detection_folder_paths",
+			"icon_hash", "blob_hash", "game_created_at",
+		}).AddRow("test-game", "Test Game", int64(0), pq.StringArray{}, pq.StringArray{}, "", "", createdAt)
+		mock.ExpectQuery("SELECT").WillReturnRows(rows)
+		mock.ExpectQuery("SELECT s[.]game_slug AS launch_game_slug").WithArgs("test-game").WillReturnRows(emptyLaunchSpecRows())
 
 		games, err := service.GetGames()
 		require.NoError(t, err)
 		require.Len(t, games, 1)
 		assert.Equal(t, "test-game", games[0].Slug)
 		assert.Equal(t, "Test Game", games[0].Name)
-		assert.Empty(t, games[0].Execs)
-
+		assert.Empty(t, games[0].LaunchSpecs)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -155,13 +152,12 @@ func TestQueryService_GetGames(t *testing.T) {
 		defer cleanup()
 
 		dbErr := errors.New("database error")
-		mock.ExpectQuery(`SELECT`).WillReturnError(dbErr)
+		mock.ExpectQuery("SELECT").WillReturnError(dbErr)
 
 		games, err := service.GetGames()
 		assert.Error(t, err)
 		assert.Nil(t, games)
 		assert.Contains(t, err.Error(), "database query failed")
-
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -173,33 +169,19 @@ func TestQueryService_GetGame(t *testing.T) {
 
 		createdAt := time.Now()
 		rows := sqlmock.NewRows([]string{
-			"game_slug", "game_name", "game_created_at",
-			"exec_game_slug", "exec_role", "exec_path", "exec_requires_admin", "exec_format", "exec_arg_seperator", "exec_created_at",
-			"arg_id", "arg_game_exec_id", "arg_role", "arg_name", "arg_required", "arg_enabled", "arg_format", "arg_separator", "arg_arg", "arg_description",
-			"arg_default_string", "arg_default_bool", "arg_default_int", "arg_default_float", "arg_enums", "arg_min_int", "arg_max_int",
-			"arg_min_float", "arg_max_float", "arg_float_precision", "arg_order_index", "arg_created_at",
-		})
-		rows.AddRow(
-			"test-game", "Test Game", createdAt,
-			"test-game", "client", "/path/to/client", 
-			sql.NullBool{Valid: true, Bool: true}, sql.NullString{}, sql.NullString{}, 
-			sql.NullTime{Valid: true, Time: createdAt},
-			sql.NullString{}, sql.NullString{}, sql.NullString{}, sql.NullString{}, 
-			sql.NullBool{}, sql.NullBool{}, sql.NullString{}, sql.NullString{}, sql.NullString{}, sql.NullString{},
-			sql.NullString{}, sql.NullBool{}, sql.NullInt64{}, sql.NullFloat64{}, 
-			pq.StringArray{}, sql.NullInt64{}, sql.NullInt64{},
-			sql.NullFloat64{}, sql.NullFloat64{}, sql.NullInt64{}, sql.NullInt64{}, sql.NullTime{})
+			"game_slug", "game_name", "installed_file_size", "detection_file_paths", "detection_folder_paths",
+			"icon_hash", "blob_hash", "game_created_at",
+		}).AddRow("test-game", "Test Game", int64(0), pq.StringArray{}, pq.StringArray{}, "", "", createdAt)
+		mock.ExpectQuery("SELECT").WithArgs("test-game").WillReturnRows(rows)
+		mock.ExpectQuery("SELECT s[.]game_slug AS launch_game_slug").WithArgs("test-game").WillReturnRows(emptyLaunchSpecRows())
 
-		mock.ExpectQuery(`SELECT`).WithArgs("test-game").WillReturnRows(rows)
-
-		game, err := service.GetGame("test-game")
+		got, err := service.GetGame("test-game")
 		require.NoError(t, err)
-		require.NotNil(t, game)
-		assert.Equal(t, "test-game", game.Slug)
-		assert.Equal(t, "Test Game", game.Name)
-		assert.WithinDuration(t, createdAt, game.CreatedAt, time.Second)
-		assert.Empty(t, game.Execs)
-
+		require.NotNil(t, got)
+		assert.Equal(t, "test-game", got.Slug)
+		assert.Equal(t, "Test Game", got.Name)
+		assert.WithinDuration(t, createdAt, got.CreatedAt, time.Second)
+		assert.Empty(t, got.LaunchSpecs)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -208,21 +190,16 @@ func TestQueryService_GetGame(t *testing.T) {
 		defer cleanup()
 
 		rows := sqlmock.NewRows([]string{
-			"game_slug", "game_name", "game_created_at",
-			"exec_game_slug", "exec_role", "exec_path", "exec_requires_admin", "exec_format", "exec_arg_seperator", "exec_created_at",
-			"arg_id", "arg_game_exec_id", "arg_role", "arg_name", "arg_required", "arg_enabled", "arg_format", "arg_separator", "arg_arg", "arg_description",
-			"arg_default_string", "arg_default_bool", "arg_default_int", "arg_default_float", "arg_enums", "arg_min_int", "arg_max_int",
-			"arg_min_float", "arg_max_float", "arg_float_precision", "arg_order_index", "arg_created_at",
+			"game_slug", "game_name", "installed_file_size", "detection_file_paths", "detection_folder_paths",
+			"icon_hash", "blob_hash", "game_created_at",
 		})
+		mock.ExpectQuery("SELECT").WithArgs("non-existent").WillReturnRows(rows)
 
-		mock.ExpectQuery(`SELECT`).WithArgs("non-existent").WillReturnRows(rows)
-
-		game, err := service.GetGame("non-existent")
+		got, err := service.GetGame("non-existent")
 		assert.Error(t, err)
-		assert.Nil(t, game)
+		assert.Nil(t, got)
 		var notFound domainerr.NotFound
 		assert.ErrorAs(t, err, &notFound)
-
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -231,13 +208,12 @@ func TestQueryService_GetGame(t *testing.T) {
 		defer cleanup()
 
 		dbErr := errors.New("database error")
-		mock.ExpectQuery(`SELECT`).WithArgs("test-game").WillReturnError(dbErr)
+		mock.ExpectQuery("SELECT").WithArgs("test-game").WillReturnError(dbErr)
 
-		game, err := service.GetGame("test-game")
+		got, err := service.GetGame("test-game")
 		assert.Error(t, err)
-		assert.Nil(t, game)
+		assert.Nil(t, got)
 		assert.Contains(t, err.Error(), "database query failed")
-
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

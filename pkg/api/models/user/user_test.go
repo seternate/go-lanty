@@ -11,8 +11,8 @@ import (
 func TestUser_JSON(t *testing.T) {
 	t.Run("marshaling", func(t *testing.T) {
 		user := User{
-			IPv4Address: "192.168.1.1",
-			Username:    "testuser",
+			IP:   "192.168.1.1",
+			Name: "testuser",
 		}
 
 		data, err := json.Marshal(user)
@@ -22,25 +22,25 @@ func TestUser_JSON(t *testing.T) {
 		err = json.Unmarshal(data, &jsonMap)
 		require.NoError(t, err)
 
-		assert.Equal(t, "192.168.1.1", jsonMap["ipv4Address"])
-		assert.Equal(t, "testuser", jsonMap["username"])
+		assert.Equal(t, "192.168.1.1", jsonMap["ip"])
+		assert.Equal(t, "testuser", jsonMap["name"])
 	})
 
 	t.Run("unmarshaling", func(t *testing.T) {
-		jsonData := `{"ipv4Address":"192.168.1.1","username":"testuser"}`
+		jsonData := `{"ip":"192.168.1.1","name":"testuser"}`
 
 		var user User
 		err := json.Unmarshal([]byte(jsonData), &user)
 		require.NoError(t, err)
 
-		assert.Equal(t, "192.168.1.1", user.IPv4Address)
-		assert.Equal(t, "testuser", user.Username)
+		assert.Equal(t, "192.168.1.1", user.IP)
+		assert.Equal(t, "testuser", user.Name)
 	})
 
 	t.Run("round trip", func(t *testing.T) {
 		original := User{
-			IPv4Address: "10.0.0.1",
-			Username:    "roundtrip",
+			IP:   "10.0.0.1",
+			Name: "roundtrip",
 		}
 
 		data, err := json.Marshal(original)
@@ -50,15 +50,15 @@ func TestUser_JSON(t *testing.T) {
 		err = json.Unmarshal(data, &unmarshaled)
 		require.NoError(t, err)
 
-		assert.Equal(t, original.IPv4Address, unmarshaled.IPv4Address)
-		assert.Equal(t, original.Username, unmarshaled.Username)
+		assert.Equal(t, original.IP, unmarshaled.IP)
+		assert.Equal(t, original.Name, unmarshaled.Name)
 	})
 }
 
 func TestUpsertUserRequest_JSON(t *testing.T) {
 	t.Run("marshaling", func(t *testing.T) {
 		req := UpsertUserRequest{
-			Username: "newuser",
+			Name: "newuser",
 		}
 
 		data, err := json.Marshal(req)
@@ -68,22 +68,22 @@ func TestUpsertUserRequest_JSON(t *testing.T) {
 		err = json.Unmarshal(data, &jsonMap)
 		require.NoError(t, err)
 
-		assert.Equal(t, "newuser", jsonMap["username"])
+		assert.Equal(t, "newuser", jsonMap["name"])
 	})
 
 	t.Run("unmarshaling", func(t *testing.T) {
-		jsonData := `{"username":"newuser"}`
+		jsonData := `{"name":"newuser"}`
 
 		var req UpsertUserRequest
 		err := json.Unmarshal([]byte(jsonData), &req)
 		require.NoError(t, err)
 
-		assert.Equal(t, "newuser", req.Username)
+		assert.Equal(t, "newuser", req.Name)
 	})
 
 	t.Run("round trip", func(t *testing.T) {
 		original := UpsertUserRequest{
-			Username: "roundtrip",
+			Name: "roundtrip",
 		}
 
 		data, err := json.Marshal(original)
@@ -93,6 +93,6 @@ func TestUpsertUserRequest_JSON(t *testing.T) {
 		err = json.Unmarshal(data, &unmarshaled)
 		require.NoError(t, err)
 
-		assert.Equal(t, original.Username, unmarshaled.Username)
+		assert.Equal(t, original.Name, unmarshaled.Name)
 	})
 }

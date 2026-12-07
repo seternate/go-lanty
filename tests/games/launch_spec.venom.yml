@@ -1,0 +1,60 @@
+name: Game Launch Specification API Tests
+
+vars:
+  url: http://localhost:8080
+  testGameSlug: test-game-launch-spec-venom
+
+testcases:
+- name: Setup - Create game with launch specification
+  steps:
+  - type: http
+    method: PUT
+    url: "{{.url}}/api/v1/games/{{.testGameSlug}}"
+    headers:
+      Content-Type: application/json
+    body: |
+      {"name":"Launch Spec Test", "launchSpecs":{"play":{"executablePathRelative":"game.exe", "params":[]}}}
+    assertions:
+    - result.statuscode ShouldEqual 201
+
+- name: GET launch specification - Existing mode
+  steps:
+  - type: http
+    method: GET
+    url: "{{.url}}/api/v1/games/{{.testGameSlug}}/launch-specs/play"
+    assertions:
+    - result.statuscode ShouldEqual 200
+    - result.bodyjson.executablePathRelative ShouldEqual game.exe
+    - result.bodyjson.params ShouldBeArray
+
+- name: GET launch specification - Missing mode
+  steps:
+  - type: http
+    method: GET
+    url: "{{.url}}/api/v1/games/{{.testGameSlug}}/launch-specs/host"
+    assertions:
+    - result.statuscode ShouldEqual 404
+
+- name: GET launch specification - Invalid mode
+  steps:
+  - type: http
+    method: GET
+    url: "{{.url}}/api/v1/games/{{.testGameSlug}}/launch-specs/invalid"
+    assertions:
+    - result.statuscode ShouldEqual 400
+
+- name: GET launch specification - Missing game
+  steps:
+  - type: http
+    method: GET
+    url: "{{.url}}/api/v1/games/nonexistent-game-slug-12345/launch-specs/play"
+    assertions:
+    - result.statuscode ShouldEqual 404
+
+- name: Cleanup - Delete test game
+  steps:
+  - type: http
+    method: DELETE
+    url: "{{.url}}/api/v1/games/{{.testGameSlug}}"
+    assertions:
+    - result.statuscode ShouldEqual 204

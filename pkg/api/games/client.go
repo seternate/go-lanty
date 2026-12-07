@@ -16,7 +16,7 @@ import (
 	"github.com/seternate/go-lanty/internal/interface/http/adapter/header"
 	"github.com/seternate/go-lanty/pkg/api/content"
 	"github.com/seternate/go-lanty/pkg/api/internal"
-	"github.com/seternate/go-lanty/pkg/api/models/game"
+	gamemodel "github.com/seternate/go-lanty/pkg/api/models/game"
 	"github.com/seternate/go-lanty/pkg/api/paths"
 	"github.com/seternate/go-lanty/pkg/api/progress"
 )
@@ -41,19 +41,32 @@ func New(apiClient internal.ClientInterface, hashCalculator content.HashCalculat
 	}
 }
 
-func (c *Client) GetGames(ctx context.Context) ([]*gamemodel.Game, error) {
+func (c *Client) GetGames(ctx context.Context) ([]*gamemodel.GameListItem, error) {
 	resp, err := c.apiClient.RESTRequest(ctx, paths.GetGames.Method, paths.GetGames, nil, nil, nil, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed API request: %w", err)
 	}
 	defer resp.Body.Close()
 
-	var games []*gamemodel.Game
+	var games []*gamemodel.GameListItem
 	if err := json.NewDecoder(resp.Body).Decode(&games); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
 	return games, nil
+}
+
+func (c *Client) GetLaunchSpec(ctx context.Context, slug, mode string) (*gamemodel.LaunchSpec, error) {
+	resp, err := c.apiClient.RESTRequest(ctx, paths.GetGameLaunchSpec.Method, paths.GetGameLaunchSpec, paths.GameLaunchSpecParams{Slug: slug, Mode: mode}, nil, nil, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed API request: %w", err)
+	}
+	defer resp.Body.Close()
+	var spec gamemodel.LaunchSpec
+	if err := json.NewDecoder(resp.Body).Decode(&spec); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+	return &spec, nil
 }
 
 func (c *Client) GetGame(ctx context.Context, slug string) (*gamemodel.Game, error) {

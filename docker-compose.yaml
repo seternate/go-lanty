@@ -9,6 +9,8 @@ services:
       POSTGRES_PASSWORD: lanty
     ports:
     - 5432:5432
+    volumes:
+    - database_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lanty -d lanty"]
       interval: 10s
@@ -29,8 +31,33 @@ services:
     command: ["--db", "postgres://lanty:lanty@database:5432/lanty?sslmode=disable", "--loglevel", "debug"]
     ports:
     - 8080:8080
+    volumes:
+    - ./download:/download:ro
+    - game_blobs:/blob
+    - game_icons:/icon
     depends_on:
       database:
         condition: service_healthy
       database-migration:
         condition: service_completed_successfully
+
+  frontend:
+    build: ./web
+
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+    - 3000:80
+    volumes:
+    - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+    - frontend
+    - backend
+
+volumes:
+  database_data:
+    name: go-lanty_database_data
+  game_blobs:
+    name: go-lanty_game_blobs
+  game_icons:
+    name: go-lanty_game_icons

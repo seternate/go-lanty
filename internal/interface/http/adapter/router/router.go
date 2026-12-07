@@ -2,6 +2,8 @@ package router
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 
 	"github.com/gin-gonic/gin"
 	adapter "github.com/gwatts/gin-adapter"
@@ -42,13 +44,13 @@ func New(controller *controller.HTTPController) *gin.Engine {
 	addSwaggerRoutes(router)
 	addHealthRoutes(router)
 	addAPIRoutes(router, controller)
+	addClientDownloadRoute(router)
 
 	return router
 }
 
 func addSwaggerRoutes(router *gin.Engine) {
 	router.GET("/docs/*any", ginswagger.WrapHandler(swaggerfiles.Handler))
-	router.GET("/", func(ctx *gin.Context) { ctx.Redirect(http.StatusMovedPermanently, "/docs/index.html") })
 }
 
 func addHealthRoutes(router *gin.Engine) {
@@ -59,21 +61,37 @@ func addAPIRoutes(r *gin.Engine, controller *controller.HTTPController) {
 	api := r.Group(paths.APIBasePath)
 
 	apiPaths := map[paths.Path][]gin.HandlerFunc{
-		paths.GetGames:    {controller.Game.GetGames},
-		paths.GetGame:     {controller.Game.GetGame},
-		paths.PutGame:     {controller.Game.PutGame},
-		paths.DeleteGame:  {controller.Game.DeleteGame},
-		paths.GetGameIcon: {controller.Game.GetIcon},
-		paths.PutGameIcon: {controller.Game.PutIcon},
-		paths.GetGameBlob: {controller.Game.GetBlob},
-		paths.PutGameBlob: {controller.Game.PutBlob},
-		paths.GetUsers:    {controller.User.GetUsers},
-		paths.PutUser:     {controller.User.PutUser},
-		paths.DeleteUser:  {controller.User.DeleteUser},
+		paths.GetGames:          {controller.Game.GetGames},
+		paths.GetGame:           {controller.Game.GetGame},
+		paths.GetGameLaunchSpec: {controller.Game.GetLaunchSpec},
+		paths.PutGame:           {controller.Game.PutGame},
+		paths.DeleteGame:        {controller.Game.DeleteGame},
+		paths.GetGameIcon:       {controller.Game.GetIcon},
+		paths.PutGameIcon:       {controller.Game.PutIcon},
+		paths.GetGameBlob:       {controller.Game.GetBlob},
+		paths.PutGameBlob:       {controller.Game.PutBlob},
+		paths.GetUsers:          {controller.User.GetUsers},
+		paths.PutUser:           {controller.User.PutUser},
+		paths.DeleteUser:        {controller.User.DeleteUser},
 	}
 
 	for path, handlers := range apiPaths {
 		api.Handle(path.Method, path.Template, handlers...)
 	}
 
+}
+
+func addClientDownloadRoute(router *gin.Engine) {
+	router.GET("/api/v1/client/download", func(ctx *gin.Context) {
+		archive := os.Getenv("LANTY_CLIENT_ARCHIVE")
+		if archive == "" {
+			archive = "download/lanty-client.zip"
+		}
+		info, err := os.Stat(archive)
+		if err != nil || !info.Mode().IsRegular() {
+			ctx.JSON(http.StatusNotFound, gin.H{"error": "client download is not configured"})
+			return
+		}
+		ctx.FileAttachment(archive, filepath.Base(archive))
+	})
 }

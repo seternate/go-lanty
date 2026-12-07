@@ -4,13 +4,19 @@ import (
 	"regexp"
 
 	domainerr "github.com/seternate/go-lanty/internal/domain/error"
+	model "github.com/seternate/go-lanty/pkg/api/models/game"
 )
 
+type DetectionHints = model.DetectionHints
+
 type Game struct {
-	Slug   string
-	Name   string
-	Execs  map[GameExecRole]GameExec
-	Assets map[GameAssetRole]GameAsset
+	Slug              string
+	InstalledFileSize int64
+	DetectionHints    DetectionHints
+	Capabilities      Capabilities
+	LaunchSpecs       map[string]LaunchSpec
+	Name              string
+	Assets            map[GameAssetRole]GameAsset
 }
 
 func NewGame(slug string, name string) (*Game, error) {
@@ -51,7 +57,6 @@ func hydrateGame(slug string, name string) (*Game, error) {
 	return &Game{
 		Slug:   slug,
 		Name:   name,
-		Execs:  make(map[GameExecRole]GameExec),
 		Assets: make(map[GameAssetRole]GameAsset),
 	}, nil
 }
@@ -66,8 +71,14 @@ func (game *Game) SetName(name string) error {
 	return nil
 }
 
-func (game *Game) SetExecutable(exec GameExec) {
-	game.Execs[exec.Role] = exec
+func (game *Game) SetSlug(slug string) error {
+	err := validateSlug(slug)
+	if err != nil {
+		return domainerr.InvariantViolationErr("game", game.Slug).WithCause(err)
+	}
+
+	game.Slug = slug
+	return nil
 }
 
 func (game *Game) SetAsset(asset GameAsset) *GameAsset {

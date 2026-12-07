@@ -18,7 +18,7 @@ var _ = gamemodel.Game{}
 // @Description Get all available Games
 // @Tags games
 // @Produce json
-// @Success 200 {array} gamemodel.Game
+// @Success 200 {array} gamemodel.GameListItem
 // @Failure 500 {object} errormodel.Error
 // @Router /games [get]
 func (ctl *EndpointController) GetGames(ctx *gin.Context) {
@@ -28,9 +28,9 @@ func (ctl *EndpointController) GetGames(ctx *gin.Context) {
 		return
 	}
 
-	response := make([]*gamemodel.Game, 0, len(games))
+	response := make([]gamemodel.GameListItem, 0, len(games))
 	for _, game := range games {
-		response = append(response, httpmodel.NewGame(&game))
+		response = append(response, httpmodel.NewGameListItem(game))
 	}
 
 	ctx.JSON(http.StatusOK, response)
@@ -79,13 +79,13 @@ func (ctl *EndpointController) PutGame(ctx *gin.Context) {
 		return
 	}
 
-	_, created, err := ctl.Service.Command.UpsertGame(httpmodel.ToCommand(upsertRequest, slug))
+	savedGame, created, err := ctl.Service.Command.UpsertGame(httpmodel.ToCommand(upsertRequest, slug))
 	if err != nil {
 		errorx.AbortWithError(ctx, fmt.Errorf("failed to upsert game: %w", err))
 		return
 	}
 
-	gameView, err := ctl.Service.Query.GetGame(slug)
+	gameView, err := ctl.Service.Query.GetGame(savedGame.Slug)
 	if err != nil {
 		errorx.AbortWithError(ctx, fmt.Errorf("failed to get game: %w", err))
 		return

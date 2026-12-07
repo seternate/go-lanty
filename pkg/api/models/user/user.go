@@ -1,10 +1,10 @@
 package usermodel
 
 type User struct {
-	IPv4Address string `json:"ipv4Address"`
-	Username    string `json:"username"`
+	IP   string `json:"ip"`
+	Name string `json:"name"`
 }
 
 type UpsertUserRequest struct {
-	Username string `json:"username"`
+	Name string `json:"name"`
 }

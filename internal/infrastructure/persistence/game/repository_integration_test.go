@@ -7,12 +7,12 @@ import (
 	"os"
 	"testing"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/google/uuid"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 	"github.com/seternate/go-lanty/internal/domain/asset"
-	"github.com/seternate/go-lanty/internal/domain/game"
 	domainerr "github.com/seternate/go-lanty/internal/domain/error"
+	"github.com/seternate/go-lanty/internal/domain/game"
 	"github.com/seternate/go-lanty/internal/infrastructure/database"
 	assetrepo "github.com/seternate/go-lanty/internal/infrastructure/persistence/asset"
 )
@@ -36,16 +36,12 @@ func setupTest(t *testing.T) (*gamerepository, *sqlx.DB) {
 	repo := NewGameRepository(db).(*gamerepository)
 
 	// Clean up any existing test data (in correct order due to foreign keys)
-	_, _ = db.Exec("DELETE FROM game_args")
-	_, _ = db.Exec("DELETE FROM game_execs")
 	_, _ = db.Exec("DELETE FROM game_assets")
 	_, _ = db.Exec("DELETE FROM games")
 	_, _ = db.Exec("DELETE FROM assets")
 
 	// Add defensive cleanup for when test fails
 	t.Cleanup(func() {
-		_, _ = db.Exec("DELETE FROM game_args")
-		_, _ = db.Exec("DELETE FROM game_execs")
 		_, _ = db.Exec("DELETE FROM game_assets")
 		_, _ = db.Exec("DELETE FROM games")
 		_, _ = db.Exec("DELETE FROM assets")
@@ -127,38 +123,6 @@ func TestGameRepository_GetGame(t *testing.T) {
 		}
 	})
 
-	t.Run("Get game with execs", func(t *testing.T) {
-		testSlug := "test-game-execs-" + uuid.New().String()[:8]
-		testGame, err := game.RehydrateGame(testSlug, "Test Game")
-		if err != nil {
-			t.Fatalf("failed to create test game: %v", err)
-		}
-
-		exec, err := game.RehydrateGameExec("/path/to/client", "client")
-		if err != nil {
-			t.Fatalf("failed to create test exec: %v", err)
-		}
-		testGame.SetExecutable(*exec)
-
-		err = repo.SaveGame(testGame)
-		if err != nil {
-			t.Fatalf("failed to save game in database: %v", err)
-		}
-
-		retrieved, err := repo.GetGame(testSlug)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if len(retrieved.Execs) != 1 {
-			t.Errorf("expected 1 exec, got %d", len(retrieved.Execs))
-		}
-		if exec, ok := retrieved.Execs[game.GAME_EXEC_ROLE_CLIENT]; !ok {
-			t.Error("expected client exec to be present")
-		} else if exec.Path != "/path/to/client" {
-			t.Errorf("expected Path %q, got %q", "/path/to/client", exec.Path)
-		}
-	})
-
 	t.Run("Get game with assets", func(t *testing.T) {
 		testSlug := "test-game-assets-" + uuid.New().String()[:8]
 		testGame, err := game.RehydrateGame(testSlug, "Test Game")
@@ -216,47 +180,6 @@ func TestGameRepository_SaveGame(t *testing.T) {
 		}
 		if retrieved.Slug != testSlug {
 			t.Errorf("expected Slug %q, got %q", testSlug, retrieved.Slug)
-		}
-	})
-
-	t.Run("Save game with execs and args", func(t *testing.T) {
-		testSlug := "test-game-execs-args-" + uuid.New().String()[:8]
-		testGame, err := game.RehydrateGame(testSlug, "Test Game")
-		if err != nil {
-			t.Fatalf("failed to create test game: %v", err)
-		}
-
-		arg, err := game.NewGameArg(game.GameArgInput{
-			Role:       "flag",
-			Name:       "test-arg",
-			Arg:        "--test",
-			OrderIndex: 0,
-		})
-		if err != nil {
-			t.Fatalf("failed to create test arg: %v", err)
-		}
-
-		execWithArgs, err := game.RehydrateGameExec("/path/to/client", "client", game.WithArgs(arg))
-		if err != nil {
-			t.Fatalf("failed to create exec with args: %v", err)
-		}
-		testGame.SetExecutable(*execWithArgs)
-
-		err = repo.SaveGame(testGame)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-
-		retrieved, err := repo.GetGame(testSlug)
-		if err != nil {
-			t.Fatalf("failed to retrieve saved game: %v", err)
-		}
-		if exec, ok := retrieved.Execs[game.GAME_EXEC_ROLE_CLIENT]; ok {
-			if len(exec.Args) != 1 {
-				t.Errorf("expected 1 arg, got %d", len(exec.Args))
-			}
-		} else {
-			t.Error("expected client exec to be present")
 		}
 	})
 
@@ -371,18 +294,12 @@ func TestGameRepository_DeleteGame(t *testing.T) {
 		}
 	})
 
-	t.Run("Delete game with execs and assets", func(t *testing.T) {
+	t.Run("Delete game with assets", func(t *testing.T) {
 		testSlug := "test-game-delete-complex-" + uuid.New().String()[:8]
 		testGame, err := game.RehydrateGame(testSlug, "Test Game")
 		if err != nil {
 			t.Fatalf("failed to create test game: %v", err)
 		}
-
-		exec, err := game.RehydrateGameExec("/path/to/client", "client")
-		if err != nil {
-			t.Fatalf("failed to create test exec: %v", err)
-		}
-		testGame.SetExecutable(*exec)
 
 		assetID := uuid.New()
 		createTestAsset(t, db, assetID)

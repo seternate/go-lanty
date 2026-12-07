@@ -1,0 +1,9 @@
+.git
+web/node_modules
+web/dist
+download
+blob
+icon
+.aws
+.codex
+.agents

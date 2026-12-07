@@ -2,7 +2,9 @@ package game
 
 import (
 	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -47,12 +49,15 @@ func (ctl *EndpointController) GetBlob(ctx *gin.Context) {
 }
 
 // @Summary Update a Games blob
-// @Description Updates a Games blob.
+// @Description Updates a Games blob from either a raw ZIP archive or a selected folder.
+// @Description Folder uploads use multipart/form-data with file parts named "file:<URL-escaped relative path>"; the server packages them into a ZIP archive.
+// @Description Content-Digest is optional for raw ZIP uploads; when omitted, the server calculates SHA-256 while saving the archive.
 // @Tags games
 // @Param slug path string true "Slug"
-// @Param Content-Digest header string true "Checksum (RFC 9530: algorithm=base64_checksum)"
-// @Param request body string true "Blob binary data"
-// @Accept application/octet-stream
+// @Param Content-Digest header string false "Optional checksum (RFC 9530: algorithm=base64_checksum); omitted raw ZIP checksums are calculated by the server"
+// @Param request body string false "ZIP archive binary data"
+// @Param file formData file false "Folder file; include its URL-escaped relative path in the multipart field name"
+// @Accept application/octet-stream, multipart/form-data
 // @Produce json
 // @Success 201 "Blob created"
 // @Success 202 "Blob updated"
@@ -64,21 +69,32 @@ func (ctl *EndpointController) PutBlob(ctx *gin.Context) {
 	slug := ctx.Param("slug")
 
 	contentType := ctx.GetHeader("Content-Type")
-	if contentType != "" && strings.HasPrefix(contentType, "multipart/form-data") {
-		errorx.AbortWithError(ctx, errorx.ErrBadRequest("multipart/form-data is not supported for blob uploads; use raw binary data"))
-		return
-	}
-
-	digestHeader := ctx.GetHeader("Content-Digest")
-	if digestHeader == "" {
-		errorx.AbortWithError(ctx, errorx.ErrBadRequest("missing Content-Digest header"))
-		return
-	}
-
-	algorithm, checksum, err := header.DecodeContentDigestHeader(digestHeader)
-	if err != nil {
-		errorx.AbortWithError(ctx, errorx.ErrBadRequest("invalid Content-Digest header").WithCause(err))
-		return
+	algorithm, checksum := "sha-256", ""
+	var data io.Reader = ctx.Request.Body
+	var archive *os.File
+	if strings.HasPrefix(strings.ToLower(contentType), "multipart/form-data") {
+		var err error
+		archive, checksum, err = archiveFolderUpload(ctx.Request)
+		if err != nil {
+			errorx.AbortWithError(ctx, fmt.Errorf("failed to package uploaded game folder: %w", err))
+			return
+		}
+		defer func() {
+			_ = archive.Close()
+			_ = os.Remove(archive.Name())
+		}()
+		algorithm = "sha-256"
+		data = archive
+	} else {
+		digestHeader := ctx.GetHeader("Content-Digest")
+		if digestHeader != "" {
+			var err error
+			algorithm, checksum, err = header.DecodeContentDigestHeader(digestHeader)
+			if err != nil {
+				errorx.AbortWithError(ctx, errorx.ErrBadRequest("invalid Content-Digest header").WithCause(err))
+				return
+			}
+		}
 	}
 
 	created, err := ctl.Service.Command.StoreNewAsset(
@@ -87,7 +103,7 @@ func (ctl *EndpointController) PutBlob(ctx *gin.Context) {
 			Role:      domainGame.GAME_ASSET_ROLE_BLOB,
 			Checksum:  checksum,
 			Algorithm: algorithm,
-			Data:      ctx.Request.Body,
+			Data:      data,
 		},
 	)
 	if err != nil {

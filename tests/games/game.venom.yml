@@ -40,28 +40,7 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "name": "Test Game from Venom",
-        "executables": [
-          {
-            "role": "client",
-            "path": "/usr/bin/test-game",
-            "requiresadmin": false,
-            "format": "string",
-            "argumentseperator": " ",
-            "args": [
-              {
-                "role": "flag",
-                "name": "test-arg",
-                "required": false,
-                "enabled": true,
-                "format": "string",
-                "argument": "--test",
-                "description": "Test argument",
-                "orderindex": 0
-              }
-            ]
-          }
-        ]
+        "name": "Test Game from Venom"
       }
     timeout: 5
     assertions:
@@ -93,17 +72,7 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "name": "Updated Test Game from Venom",
-        "executables": [
-          {
-            "role": "client",
-            "path": "/usr/bin/test-game-updated",
-            "requiresadmin": true,
-            "format": "string",
-            "argumentseperator": " ",
-            "args": []
-          }
-        ]
+        "name": "Updated Test Game from Venom"
       }
     timeout: 5
     assertions:
@@ -122,7 +91,6 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "executables": []
       }
     timeout: 5
     assertions:
@@ -167,8 +135,7 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "name": "Test Game",
-        "executables": []
+        "name": "Test Game"
       }
     timeout: 5
     assertions:
@@ -176,117 +143,6 @@ testcases:
     - result.statuscode ShouldBeLessThan 300
     - result.timeseconds ShouldBeLessThan 1
     - result.bodyjson.slug ShouldEqual "{{.testGameSlug}}-url-slug"
-
-# PUT /games/:slug - Duplicate executable roles
-- name: PUT game - Duplicate executable roles
-  steps:
-  - type: http
-    method: PUT
-    url: "{{.url}}/api/v1/games/{{.testGameSlug}}-duplicate-roles"
-    headers:
-      Content-Type: application/json
-    body: |
-      {
-        "name": "Test Game",
-        "executables": [
-          {
-            "role": "client",
-            "path": "/usr/bin/game1",
-            "args": []
-          },
-          {
-            "role": "client",
-            "path": "/usr/bin/game2",
-            "args": []
-          }
-        ]
-      }
-    timeout: 5
-    assertions:
-    - result.statuscode ShouldEqual 400
-    - result.timeseconds ShouldBeLessThan 1
-
-# PUT /games/:slug - Empty executable role
-- name: PUT game - Empty executable role
-  steps:
-  - type: http
-    method: PUT
-    url: "{{.url}}/api/v1/games/{{.testGameSlug}}-empty-role"
-    headers:
-      Content-Type: application/json
-    body: |
-      {
-        "name": "Test Game",
-        "executables": [
-          {
-            "role": "",
-            "path": "/usr/bin/game",
-            "args": []
-          }
-        ]
-      }
-    timeout: 5
-    assertions:
-    - result.statuscode ShouldEqual 400
-    - result.timeseconds ShouldBeLessThan 1
-
-# PUT /games/:slug - Empty executable path
-- name: PUT game - Empty executable path
-  steps:
-  - type: http
-    method: PUT
-    url: "{{.url}}/api/v1/games/{{.testGameSlug}}-empty-path"
-    headers:
-      Content-Type: application/json
-    body: |
-      {
-        "name": "Test Game",
-        "executables": [
-          {
-            "role": "client",
-            "path": "",
-            "args": []
-          }
-        ]
-      }
-    timeout: 5
-    assertions:
-    - result.statuscode ShouldEqual 400
-    - result.timeseconds ShouldBeLessThan 1
-
-# PUT /games/:slug - Invalid argument order index (negative)
-- name: PUT game - Invalid argument order index
-  steps:
-  - type: http
-    method: PUT
-    url: "{{.url}}/api/v1/games/{{.testGameSlug}}-invalid-order"
-    headers:
-      Content-Type: application/json
-    body: |
-      {
-        "name": "Test Game",
-        "executables": [
-          {
-            "role": "client",
-            "path": "/usr/bin/game",
-            "args": [
-              {
-                "role": "flag",
-                "name": "test-arg",
-                "required": false,
-                "enabled": true,
-                "format": "string",
-                "argument": "--test",
-                "orderindex": -1
-              }
-            ]
-          }
-        ]
-      }
-    timeout: 5
-    assertions:
-    - result.statuscode ShouldEqual 400
-    - result.timeseconds ShouldBeLessThan 1
 
 # GET /games - Verify response structure
 - name: GET games - Verify response structure
