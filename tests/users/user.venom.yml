@@ -28,14 +28,14 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "username": "testuser"
+        "name": "testuser"
       }
     timeout: 5
     assertions:
     - result.statuscode ShouldEqual 201
     - result.timeseconds ShouldBeLessThan 1
-    - result.bodyjson.ipv4Address ShouldEqual "{{.testUserIPv4}}"
-    - result.bodyjson.username ShouldEqual "testuser"
+    - result.bodyjson.ip ShouldEqual "{{.testUserIPv4}}"
+    - result.bodyjson.name ShouldEqual "testuser"
 
 # GET /users - Verify user in list
 - name: GET users - Verify user in list
@@ -60,14 +60,14 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "username": "updateduser"
+        "name": "updateduser"
       }
     timeout: 5
     assertions:
     - result.statuscode ShouldEqual 202
     - result.timeseconds ShouldBeLessThan 1
-    - result.bodyjson.ipv4Address ShouldEqual "{{.testUserIPv4}}"
-    - result.bodyjson.username ShouldEqual "updateduser"
+    - result.bodyjson.ip ShouldEqual "{{.testUserIPv4}}"
+    - result.bodyjson.name ShouldEqual "updateduser"
 
 # PUT /users/:ipv4Address - Create another user
 - name: PUT user - Create another user
@@ -79,14 +79,14 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "username": "anotheruser"
+        "name": "anotheruser"
       }
     timeout: 5
     assertions:
     - result.statuscode ShouldEqual 201
     - result.timeseconds ShouldBeLessThan 1
-    - result.bodyjson.ipv4Address ShouldEqual "{{.testUserIPv4Update}}"
-    - result.bodyjson.username ShouldEqual "anotheruser"
+    - result.bodyjson.ip ShouldEqual "{{.testUserIPv4Update}}"
+    - result.bodyjson.name ShouldEqual "anotheruser"
 
 # PUT /users/:ipv4Address - Invalid request (missing username)
 - name: PUT user - Invalid request missing username
@@ -141,7 +141,7 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "username": ""
+        "name": ""
       }
     timeout: 5
     assertions:
@@ -158,7 +158,7 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "username": "user@name!"
+        "name": "user@name!"
       }
     timeout: 5
     assertions:
@@ -175,7 +175,7 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "username": "a12345678901234567890123456789012345678901234567890123456789012345"
+        "name": "a12345678901234567890123456789012345678901234567890123456789012345"
       }
     timeout: 5
     assertions:
@@ -192,7 +192,7 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "username": "testuser"
+        "name": "testuser"
       }
     timeout: 5
     assertions:
@@ -209,7 +209,7 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "username": "testuser"
+        "name": "testuser"
       }
     timeout: 5
     assertions:
@@ -226,15 +226,15 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "username": "test_user-123"
+        "name": "test_user-123"
       }
     timeout: 5
     assertions:
     - result.statuscode ShouldBeGreaterThanOrEqualTo 201
     - result.statuscode ShouldBeLessThan 300
     - result.timeseconds ShouldBeLessThan 1
-    - result.bodyjson.ipv4Address ShouldEqual "192.168.1.108"
-    - result.bodyjson.username ShouldEqual "test_user-123"
+    - result.bodyjson.ip ShouldEqual "192.168.1.108"
+    - result.bodyjson.name ShouldEqual "test_user-123"
 
 # GET /users - Verify response structure
 - name: GET users - Verify response structure
@@ -303,15 +303,15 @@ testcases:
       Content-Type: application/json
     body: |
       {
-        "username": "urluser"
+        "name": "urluser"
       }
     timeout: 5
     assertions:
     - result.statuscode ShouldBeGreaterThanOrEqualTo 201
     - result.statuscode ShouldBeLessThan 300
     - result.timeseconds ShouldBeLessThan 1
-    - result.bodyjson.ipv4Address ShouldEqual "192.168.1.109"
-    - result.bodyjson.username ShouldEqual "urluser"
+    - result.bodyjson.ip ShouldEqual "192.168.1.109"
+    - result.bodyjson.name ShouldEqual "urluser"
 
 # DELETE /users/:ipv4Address - Clean up test user
 - name: DELETE user - Clean up test user

@@ -74,7 +74,7 @@ It's as simple as that – just fire up Lanty and you're good to go! No fuss, no
 
 ### ☁️ Download the Client ☁️
 
-Now, here's where the magic happens! Users can easily grab the client application by cruising over to `http://<server-url>:<port>/download` with their trusty web browser. A quick download will kick off, and all they gotta do is unzip and they're basically ready to roll! For more juicy details on how to use the client application like a pro, check out its [README](https://www.github.com/seternate/go-lanty).
+Now, here's where the magic happens! Users can easily grab the client application by cruising over to `http://<server-url>:<port>/` with their trusty web browser. A quick download will kick off, and all they gotta do is unzip and they're basically ready to roll! For more juicy details on how to use the client application like a pro, check out its [README](https://www.github.com/seternate/go-lanty).
 
 #### 🎮 Let the LANParty Begin! 🎮
 
@@ -458,3 +458,77 @@ $ GOOS=windows CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc-win32 go build -o ./build
 $ cp ./settings.yaml ./build
 $ mkdir ./build/game-config ./build/game-icon ./build/game-data ./build/download
 ```
+
+### Web frontend and client download
+
+The frontend and Go backend are separate services. Docker Compose starts a reverse
+proxy on port 3000: it serves the frontend at `http://localhost:3000/` and routes
+`/api/`, `/docs/`, and `/health` to the backend. The backend API also remains
+available directly on port 8080. Other computers on the LAN can use the server's
+IP address in place of `localhost`.
+
+Place the client ZIP at `download/lanty-client.zip` before starting Compose:
+
+```sh
+mkdir -p download
+# Copy the client ZIP to download/lanty-client.zip.
+docker compose up --build
+```
+
+Compose mounts that directory read-only into the backend. Outside Compose, the
+backend reads `download/lanty-client.zip` relative to its working directory, or
+uses the path in `LANTY_CLIENT_ARCHIVE` if set. The download button calls
+`GET /api/v1/client/download`, which returns 404 if the file is missing.
+
+To develop the frontend separately, start the backend on port 8080 and run:
+
+```sh
+cd web
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Vite serves the frontend on port 5173 and proxies `/api`, `/docs`, and `/health` to the backend on port
+8080. `pnpm build` generates static files in `web/dist`; it does not need to run
+for a Go-only build. The frontend Docker image builds and serves those files
+independently of the backend image.
+
+### Client catalog and launch specifications
+
+The client endpoints are under `/api/v1`: `GET /games`, `GET /users`,
+`GET /games/{slug}/icon`, `GET /games/{slug}/blob`, and
+`GET /games/{slug}/launch-specs/{mode}` (`play`, `join`, or `host`).
+Run database migration `00007` before starting this version. Existing games default
+to zero size, empty detection hints, disabled multiplayer capabilities, and no
+launch specifications; populate these fields before connecting the new client.
+
+Configure the client fields using the existing `PUT /api/v1/games/{slug}` request.
+Both `name` and `slug` are required; the body slug can change the game's slug:
+
+```json
+{
+  "slug": "example-game",
+  "name": "Example Game",
+  "detectionHints": {"filePaths": ["game.exe"], "folderPaths": []},
+  "launchSpecs": {
+    "play": {"executablePathRelative": "game.exe", "params": []}
+  }
+}
+```
+
+The client fields are optional on an update; omitted fields retain their existing
+values. Join and host capabilities are derived from whether the corresponding
+launch modes are configured. Send an empty `launchSpecs` object to remove all
+launch specifications.
+Upload a PNG icon and ZIP game archive with the existing asset endpoints. Existing
+assets retain their detected media type; administrators must replace incompatible
+assets. `installedFileSize` is read-only and is derived from the uploaded ZIP's
+byte size. In the management form, select either a ZIP archive or a game-data
+folder; folder contents are packaged into a ZIP on the server. A PNG or JPEG/JPG
+icon and a Play executable path are required; join and host launch modes and
+detection paths are optional. Uploads can omit `Content-Digest`; the server computes
+SHA-256 while storing the file. If a client supplies the header, the server still
+checks it against the uploaded bytes.
+The full client contract is in `../docs/client-http-contract.md`.
+The catalog responses have changed from the previous administrative representations;
+`GET /games/{slug}` still returns the administrative game representation.

@@ -11,160 +11,140 @@ definitions:
       message:
         type: string
     type: object
-  gamemodel.Arg:
+  gamemodel.Capabilities:
     properties:
-      argument:
-        type: string
-      argumentseperator:
-        type: string
-      createdat:
-        type: string
-      defaultbool:
+      hostingServer:
         type: boolean
-      defaultfloat:
-        type: number
-      defaultint:
-        type: integer
-      defaultstring:
-        type: string
-      description:
-        type: string
-      enabled:
+      joiningMultiplayer:
         type: boolean
-      enumvalues:
-        items:
-          type: string
-        type: array
-      floatprecision:
-        type: integer
-      format:
-        type: string
-      maxfloat:
-        type: number
-      maxint:
-        type: integer
-      minfloat:
-        type: number
-      minint:
-        type: integer
-      orderindex:
-        type: integer
-      required:
-        type: boolean
-      role:
-        type: string
     type: object
-  gamemodel.Executable:
+  gamemodel.GameListItem:
     properties:
-      args:
-        items:
-          $ref: '#/definitions/gamemodel.Arg'
-        type: array
-      argumentseperator:
-        type: string
+      capabilities:
+        $ref: '#/definitions/gamemodel.Capabilities'
       createdat:
         type: string
-      format:
+      detectionHints:
+        $ref: '#/definitions/gamemodel.DetectionHints'
+      iconHash:
         type: string
-      path:
-        type: string
-      requiresadmin:
-        type: boolean
-      role:
-        type: string
-    type: object
-  gamemodel.Game:
-    properties:
-      createdat:
-        type: string
-      executables:
-        items:
-          $ref: '#/definitions/gamemodel.Executable'
-        type: array
+      installedFileSize:
+        type: integer
       name:
         type: string
       slug:
         type: string
     type: object
-  gamemodel.UpsertGameExecutableArgRequest:
+  gamemodel.DetectionHints:
+    properties:
+      filePaths:
+        items:
+          type: string
+        type: array
+      folderPaths:
+        items:
+          type: string
+        type: array
+    type: object
+  gamemodel.LaunchOption:
+    properties:
+      label:
+        type: string
+      value:
+        type: string
+    type: object
+  gamemodel.Game:
+    properties:
+      blobHash:
+        type: string
+      capabilities:
+        $ref: '#/definitions/gamemodel.Capabilities'
+      createdat:
+        type: string
+      detectionHints:
+        $ref: '#/definitions/gamemodel.DetectionHints'
+      iconHash:
+        type: string
+      installedFileSize:
+        type: integer
+      launchSpecs:
+        additionalProperties:
+          $ref: '#/definitions/gamemodel.LaunchSpec'
+        type: object
+      name:
+        type: string
+      slug:
+        type: string
+    type: object
+  gamemodel.LaunchParameter:
     properties:
       argument:
         type: string
-      argumentseperator:
+      argumentSeparator:
         type: string
-      defaultbool:
-        type: boolean
-      defaultfloat:
-        type: number
-      defaultint:
-        type: integer
-      defaultstring:
+      category:
+        type: string
+      defaultValue:
         type: string
       description:
         type: string
       enabled:
         type: boolean
-      enumvalues:
+      enumValues:
         items:
-          type: string
+          $ref: '#/definitions/gamemodel.LaunchOption'
         type: array
-      floatprecision:
+      floatPrecision:
         type: integer
-      format:
-        type: string
-      maxfloat:
+      maxFloat:
         type: number
-      maxint:
+      maxInt:
         type: integer
-      minfloat:
+      minFloat:
         type: number
-      minint:
+      minInt:
         type: integer
       name:
         type: string
-      orderindex:
-        type: integer
       required:
         type: boolean
-      role:
+      type:
+        type: string
+      valueSeparator:
         type: string
     type: object
-  gamemodel.UpsertGameExecutableRequest:
+  gamemodel.LaunchSpec:
     properties:
-      args:
+      executablePathRelative:
+        type: string
+      params:
         items:
-          $ref: '#/definitions/gamemodel.UpsertGameExecutableArgRequest'
+          $ref: '#/definitions/gamemodel.LaunchParameter'
         type: array
-      argumentseperator:
-        type: string
-      format:
-        type: string
-      path:
-        type: string
-      requiresadmin:
-        type: boolean
-      role:
-        type: string
     type: object
   gamemodel.UpsertGameRequest:
     properties:
-      executables:
-        items:
-          $ref: '#/definitions/gamemodel.UpsertGameExecutableRequest'
-        type: array
+      detectionHints:
+        $ref: '#/definitions/gamemodel.DetectionHints'
+      launchSpecs:
+        additionalProperties:
+          $ref: '#/definitions/gamemodel.LaunchSpec'
+        type: object
       name:
+        type: string
+      slug:
         type: string
     type: object
   usermodel.UpsertUserRequest:
     properties:
-      username:
+      name:
         type: string
     type: object
   usermodel.User:
     properties:
-      ipv4Address:
+      ip:
         type: string
-      username:
+      name:
         type: string
     type: object
 externalDocs:
@@ -192,7 +172,7 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/gamemodel.Game'
+              $ref: '#/definitions/gamemodel.GameListItem'
             type: array
         "500":
           description: Internal Server Error
@@ -323,24 +303,32 @@ paths:
     put:
       consumes:
       - application/octet-stream
-      description: Updates a Games blob.
+      - ' multipart/form-data'
+      description: |-
+        Updates a Games blob from either a raw ZIP archive or a selected folder.
+        Folder uploads use multipart/form-data with file parts named "file:<URL-escaped relative path>"; the server packages them into a ZIP archive.
+        Content-Digest is optional for raw ZIP uploads; when omitted, the server calculates SHA-256 while saving the archive.
       parameters:
       - description: Slug
         in: path
         name: slug
         required: true
         type: string
-      - description: 'Checksum (RFC 9530: algorithm=base64_checksum)'
+      - description: 'Optional checksum (RFC 9530: algorithm=base64_checksum); omitted
+          raw ZIP checksums are calculated by the server'
         in: header
         name: Content-Digest
-        required: true
         type: string
-      - description: Blob binary data
+      - description: ZIP archive binary data
         in: body
         name: request
-        required: true
         schema:
           type: string
+      - description: Folder file; include its URL-escaped relative path in the multipart
+          field name
+        in: formData
+        name: file
+        type: file
       produces:
       - application/json
       responses:
@@ -403,17 +391,16 @@ paths:
         Updates a Games icon.
         Accepts icon data in two formats:
         1) Raw binary data
-        2) multipart/form-data with exactly one file. The Content-Digest header must match the checksum of the uploaded file data.
+        2) multipart/form-data with exactly one file. Content-Digest is optional; when omitted, the server calculates SHA-256 while saving the icon.
       parameters:
       - description: Slug
         in: path
         name: slug
         required: true
         type: string
-      - description: 'Checksum (RFC 9530: algorithm=base64_checksum)'
+      - description: 'Optional checksum (RFC 9530: algorithm=base64_checksum)'
         in: header
         name: Content-Digest
-        required: true
         type: string
       - description: Icon binary data
         in: body
@@ -445,6 +432,41 @@ paths:
           schema:
             $ref: '#/definitions/errormodel.Error'
       summary: Update a Games icon
+      tags:
+      - games
+  /games/{slug}/launch-specs/{mode}:
+    get:
+      parameters:
+      - description: Slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      - description: play, join, or host
+        in: path
+        name: mode
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/gamemodel.LaunchSpec'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/errormodel.Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/errormodel.Error'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/errormodel.Error'
+      summary: Get a game launch specification
       tags:
       - games
   /users:

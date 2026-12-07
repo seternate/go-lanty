@@ -26,6 +26,11 @@ var (
 		Template: "/games",
 	}
 
+	GetGameLaunchSpec = Path{
+		Method:   http.MethodGet,
+		Template: "/games/:slug/launch-specs/:mode",
+	}
+
 	GetGame = Path{
 		Method:   http.MethodGet,
 		Template: "/games/:slug",

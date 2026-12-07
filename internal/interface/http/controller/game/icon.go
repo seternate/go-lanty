@@ -52,10 +52,10 @@ func (ctl *EndpointController) GetIcon(ctx *gin.Context) {
 // @Description Updates a Games icon.
 // @Description Accepts icon data in two formats:
 // @Description 1) Raw binary data
-// @Description 2) multipart/form-data with exactly one file. The Content-Digest header must match the checksum of the uploaded file data.
+// @Description 2) multipart/form-data with exactly one file. Content-Digest is optional; when omitted, the server calculates SHA-256 while saving the icon.
 // @Tags games
 // @Param slug path string true "Slug"
-// @Param Content-Digest header string true "Checksum (RFC 9530: algorithm=base64_checksum)"
+// @Param Content-Digest header string false "Optional checksum (RFC 9530: algorithm=base64_checksum)"
 // @Param request body string false "Icon binary data"
 // @Param file formData file false "Icon file (for multipart/form-data uploads). Exactly one file must be provided when using multipart format."
 // @Accept image/*, multipart/form-data
@@ -69,16 +69,15 @@ func (ctl *EndpointController) GetIcon(ctx *gin.Context) {
 func (ctl *EndpointController) PutIcon(ctx *gin.Context) {
 	slug := ctx.Param("slug")
 
+	algorithm, checksum := "sha-256", ""
 	digestHeader := ctx.GetHeader("Content-Digest")
-	if digestHeader == "" {
-		errorx.AbortWithError(ctx, errorx.ErrBadRequest("missing Content-Digest header"))
-		return
-	}
-
-	algorithm, checksum, err := header.DecodeContentDigestHeader(digestHeader)
-	if err != nil {
-		errorx.AbortWithError(ctx, errorx.ErrBadRequest("invalid Content-Digest header").WithCause(err))
-		return
+	if digestHeader != "" {
+		var err error
+		algorithm, checksum, err = header.DecodeContentDigestHeader(digestHeader)
+		if err != nil {
+			errorx.AbortWithError(ctx, errorx.ErrBadRequest("invalid Content-Digest header").WithCause(err))
+			return
+		}
 	}
 
 	var fileData io.ReadCloser

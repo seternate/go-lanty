@@ -35,8 +35,8 @@ test-e2e: ## Run e2e tests with venom
 		echo "venom not found. Install it with: go install github.com/ovh/venom/cmd/venom@latest"; \
 		exit 1; \
 	fi
-	@venom run $$(find tests -name "*.venom.yml"); \
-	rm -f venom.log
+	@trap 'rm -f venom.log' EXIT; \
+	venom run $$(find tests -name "*.venom.yml")
 
 test-e2e-coverage: ## Run tests with coverage report
 	@echo "Running tests with coverage..."

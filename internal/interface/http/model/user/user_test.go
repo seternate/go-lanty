@@ -6,8 +6,8 @@ import (
 	"time"
 
 	appUserSrv "github.com/seternate/go-lanty/internal/application/user"
-	apimodel "github.com/seternate/go-lanty/pkg/api/models/user"
 	domainuser "github.com/seternate/go-lanty/internal/domain/user"
+	apimodel "github.com/seternate/go-lanty/pkg/api/models/user"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -25,8 +25,8 @@ func TestNewUser(t *testing.T) {
 		result := NewUser(userView)
 
 		require.NotNil(t, result)
-		assert.Equal(t, "192.168.1.1", result.IPv4Address)
-		assert.Equal(t, "testuser", result.Username)
+		assert.Equal(t, "192.168.1.1", result.IP)
+		assert.Equal(t, "testuser", result.Name)
 	})
 
 	t.Run("minimal fields", func(t *testing.T) {
@@ -41,8 +41,8 @@ func TestNewUser(t *testing.T) {
 		result := NewUser(userView)
 
 		require.NotNil(t, result)
-		assert.Equal(t, "10.0.0.1", result.IPv4Address)
-		assert.Equal(t, "minimaluser", result.Username)
+		assert.Equal(t, "10.0.0.1", result.IP)
+		assert.Equal(t, "minimaluser", result.Name)
 	})
 
 	t.Run("empty strings", func(t *testing.T) {
@@ -57,8 +57,8 @@ func TestNewUser(t *testing.T) {
 		result := NewUser(userView)
 
 		require.NotNil(t, result)
-		assert.Equal(t, "", result.IPv4Address)
-		assert.Equal(t, "", result.Username)
+		assert.Equal(t, "", result.IP)
+		assert.Equal(t, "", result.Name)
 	})
 }
 
@@ -75,8 +75,8 @@ func TestNewUserFromDomain(t *testing.T) {
 		result := NewUserFromDomain(domainUser)
 
 		require.NotNil(t, result)
-		assert.Equal(t, "192.168.1.1", result.IPv4Address)
-		assert.Equal(t, "testuser", result.Username)
+		assert.Equal(t, "192.168.1.1", result.IP)
+		assert.Equal(t, "testuser", result.Name)
 	})
 
 	t.Run("different IPv4 address", func(t *testing.T) {
@@ -91,8 +91,8 @@ func TestNewUserFromDomain(t *testing.T) {
 		result := NewUserFromDomain(domainUser)
 
 		require.NotNil(t, result)
-		assert.Equal(t, "10.0.0.1", result.IPv4Address)
-		assert.Equal(t, "anotheruser", result.Username)
+		assert.Equal(t, "10.0.0.1", result.IP)
+		assert.Equal(t, "anotheruser", result.Name)
 	})
 
 	t.Run("localhost IPv4 address", func(t *testing.T) {
@@ -107,8 +107,8 @@ func TestNewUserFromDomain(t *testing.T) {
 		result := NewUserFromDomain(domainUser)
 
 		require.NotNil(t, result)
-		assert.Equal(t, "127.0.0.1", result.IPv4Address)
-		assert.Equal(t, "localhostuser", result.Username)
+		assert.Equal(t, "127.0.0.1", result.IP)
+		assert.Equal(t, "localhostuser", result.Name)
 	})
 
 	t.Run("empty username", func(t *testing.T) {
@@ -123,15 +123,15 @@ func TestNewUserFromDomain(t *testing.T) {
 		result := NewUserFromDomain(domainUser)
 
 		require.NotNil(t, result)
-		assert.Equal(t, "192.168.1.1", result.IPv4Address)
-		assert.Equal(t, "", result.Username)
+		assert.Equal(t, "192.168.1.1", result.IP)
+		assert.Equal(t, "", result.Name)
 	})
 }
 
 func TestToCommand(t *testing.T) {
 	t.Run("all fields populated", func(t *testing.T) {
 		req := &apimodel.UpsertUserRequest{
-			Username: "testuser",
+			Name: "testuser",
 		}
 
 		ipv4Address := "192.168.1.1"
@@ -143,7 +143,7 @@ func TestToCommand(t *testing.T) {
 
 	t.Run("different username", func(t *testing.T) {
 		req := &apimodel.UpsertUserRequest{
-			Username: "anotheruser",
+			Name: "anotheruser",
 		}
 
 		ipv4Address := "10.0.0.1"
@@ -155,7 +155,7 @@ func TestToCommand(t *testing.T) {
 
 	t.Run("empty username", func(t *testing.T) {
 		req := &apimodel.UpsertUserRequest{
-			Username: "",
+			Name: "",
 		}
 
 		ipv4Address := "192.168.1.1"
@@ -167,7 +167,7 @@ func TestToCommand(t *testing.T) {
 
 	t.Run("empty IPv4 address", func(t *testing.T) {
 		req := &apimodel.UpsertUserRequest{
-			Username: "testuser",
+			Name: "testuser",
 		}
 
 		ipv4Address := ""
@@ -179,7 +179,7 @@ func TestToCommand(t *testing.T) {
 
 	t.Run("localhost IPv4 address", func(t *testing.T) {
 		req := &apimodel.UpsertUserRequest{
-			Username: "localhostuser",
+			Name: "localhostuser",
 		}
 
 		ipv4Address := "127.0.0.1"

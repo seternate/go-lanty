@@ -21,7 +21,7 @@ func (m *mockGameRepository) GetGame(slug string) (*Game, error) {
 	return nil, nil
 }
 
-func (m *mockGameRepository) SaveGame(game *Game) error {
+func (m *mockGameRepository) SaveGame(game *Game, previousSlugs ...string) error {
 	return nil
 }
 

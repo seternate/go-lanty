@@ -23,12 +23,6 @@ func TestNewGame(t *testing.T) {
 		if game.Name != "Test Game" {
 			t.Errorf("expected Name %q, got %q", "Test Game", game.Name)
 		}
-		if game.Execs == nil {
-			t.Error("expected Execs to be initialized")
-		}
-		if len(game.Execs) != 0 {
-			t.Errorf("expected empty Execs, got %d", len(game.Execs))
-		}
 		if game.Assets == nil {
 			t.Error("expected Assets to be initialized")
 		}
@@ -183,63 +177,6 @@ func TestGame_SetName(t *testing.T) {
 		// Name should not be changed
 		if game.Name != "Test Game" {
 			t.Errorf("expected Name to remain %q, got %q", "Test Game", game.Name)
-		}
-	})
-}
-
-func TestGame_SetExecutable(t *testing.T) {
-	t.Run("Set client executable", func(t *testing.T) {
-		game, _ := NewGame("test-game", "Test Game")
-		exec, _ := NewGameExec("/path/to/client", "client")
-		game.SetExecutable(*exec)
-		if len(game.Execs) != 1 {
-			t.Errorf("expected 1 exec, got %d", len(game.Execs))
-		}
-		if game.Execs[GAME_EXEC_ROLE_CLIENT].Path != "/path/to/client" {
-			t.Errorf("expected client exec path %q, got %q", "/path/to/client", game.Execs[GAME_EXEC_ROLE_CLIENT].Path)
-		}
-	})
-
-	t.Run("Set server executable", func(t *testing.T) {
-		game, _ := NewGame("test-game", "Test Game")
-		exec, _ := NewGameExec("/path/to/server", "server")
-		game.SetExecutable(*exec)
-		if len(game.Execs) != 1 {
-			t.Errorf("expected 1 exec, got %d", len(game.Execs))
-		}
-		if game.Execs[GAME_EXEC_ROLE_SERVER].Path != "/path/to/server" {
-			t.Errorf("expected server exec path %q, got %q", "/path/to/server", game.Execs[GAME_EXEC_ROLE_SERVER].Path)
-		}
-	})
-
-	t.Run("Replace existing executable", func(t *testing.T) {
-		game, _ := NewGame("test-game", "Test Game")
-		exec1, _ := NewGameExec("/path/to/client1", "client")
-		game.SetExecutable(*exec1)
-		exec2, _ := NewGameExec("/path/to/client2", "client")
-		game.SetExecutable(*exec2)
-		if len(game.Execs) != 1 {
-			t.Errorf("expected 1 exec, got %d", len(game.Execs))
-		}
-		if game.Execs[GAME_EXEC_ROLE_CLIENT].Path != "/path/to/client2" {
-			t.Errorf("expected client exec path %q, got %q", "/path/to/client2", game.Execs[GAME_EXEC_ROLE_CLIENT].Path)
-		}
-	})
-
-	t.Run("Set multiple executables", func(t *testing.T) {
-		game, _ := NewGame("test-game", "Test Game")
-		clientExec, _ := NewGameExec("/path/to/client", "client")
-		serverExec, _ := NewGameExec("/path/to/server", "server")
-		game.SetExecutable(*clientExec)
-		game.SetExecutable(*serverExec)
-		if len(game.Execs) != 2 {
-			t.Errorf("expected 2 execs, got %d", len(game.Execs))
-		}
-		if game.Execs[GAME_EXEC_ROLE_CLIENT].Path != "/path/to/client" {
-			t.Errorf("expected client exec path %q, got %q", "/path/to/client", game.Execs[GAME_EXEC_ROLE_CLIENT].Path)
-		}
-		if game.Execs[GAME_EXEC_ROLE_SERVER].Path != "/path/to/server" {
-			t.Errorf("expected server exec path %q, got %q", "/path/to/server", game.Execs[GAME_EXEC_ROLE_SERVER].Path)
 		}
 	})
 }

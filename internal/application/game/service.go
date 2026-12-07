@@ -14,40 +14,11 @@ type CommandService interface {
 }
 
 type UpsertGameCommand struct {
-	Slug        string
-	Name        string
-	Executables []UpsertGameExecutable
-}
-
-type UpsertGameExecutable struct {
-	Role              string
-	Path              string
-	RequiresAdmin     *bool
-	Format            *string
-	ArgumentSeperator *string
-	Args              []UpsertGameExecutableArg
-}
-
-type UpsertGameExecutableArg struct {
-	Role              string
+	Slug              string
+	NewSlug           string
 	Name              string
-	Required          *bool
-	Enabled           *bool
-	Format            *string
-	ArgumentSeparator *string
-	Argument          string
-	Description       *string
-	DefaultString     *string
-	DefaultBool       *bool
-	DefaultInt        *int64
-	DefaultFloat      *float64
-	EnumValues        []string
-	MinInt            *int64
-	MaxInt            *int64
-	MinFloat          *float64
-	MaxFloat          *float64
-	FloatPrecision    *int64
-	OrderIndex        int64
+	DetectionHints    *game.DetectionHints
+	LaunchSpecs       *map[string]game.LaunchSpec
 }
 
 type StoreNewAssetCommand struct {
@@ -66,47 +37,18 @@ type QueryService interface {
 }
 
 type GameView struct {
-	Slug      string
-	Name      string
-	CreatedAt time.Time
-	Execs     map[string]GameExecView
+	InstalledFileSize int64
+	DetectionHints    game.DetectionHints
+	Capabilities      game.Capabilities
+	LaunchSpecs       map[string]game.LaunchSpec
+	IconHash          string
+	BlobHash          string
+	Slug              string
+	Name              string
+	CreatedAt         time.Time
 }
 
 type GamesView []GameView
-
-type GameExecView struct {
-	GameSlug      string
-	Role          string
-	Path          string
-	RequiresAdmin *bool
-	Format        *string
-	ArgSeperator  *string
-	CreatedAt     time.Time
-	Args          []GameArgView
-}
-
-type GameArgView struct {
-	Role           string
-	Name           string
-	Required       *bool
-	Enabled        *bool
-	Format         *string
-	ArgSeparator   *string
-	Arg            string
-	Description    *string
-	DefaultString  *string
-	DefaultBool    *bool
-	DefaultInt     *int64
-	DefaultFloat   *float64
-	Enums          []string
-	MinInt         *int64
-	MaxInt         *int64
-	MinFloat       *float64
-	MaxFloat       *float64
-	FloatPrecision *int64
-	OrderIndex     int64
-	CreatedAt      time.Time
-}
 
 type AssetContent struct {
 	Size      uint64

@@ -39,7 +39,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/gamemodel.Game"
+                                "$ref": "#/definitions/gamemodel.GameListItem"
                             }
                         }
                     },
@@ -231,9 +231,10 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Updates a Games blob.",
+                "description": "Updates a Games blob from either a raw ZIP archive or a selected folder.\nFolder uploads use multipart/form-data with file parts named \"file:\u003cURL-escaped relative path\u003e\"; the server packages them into a ZIP archive.\nContent-Digest is optional for raw ZIP uploads; when omitted, the server calculates SHA-256 while saving the archive.",
                 "consumes": [
-                    "application/octet-stream"
+                    "application/octet-stream",
+                    " multipart/form-data"
                 ],
                 "produces": [
                     "application/json"
@@ -252,19 +253,23 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Checksum (RFC 9530: algorithm=base64_checksum)",
+                        "description": "Optional checksum (RFC 9530: algorithm=base64_checksum); omitted raw ZIP checksums are calculated by the server",
                         "name": "Content-Digest",
-                        "in": "header",
-                        "required": true
+                        "in": "header"
                     },
                     {
-                        "description": "Blob binary data",
+                        "description": "ZIP archive binary data",
                         "name": "request",
                         "in": "body",
-                        "required": true,
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "type": "file",
+                        "description": "Folder file; include its URL-escaped relative path in the multipart field name",
+                        "name": "file",
+                        "in": "formData"
                     }
                 ],
                 "responses": {
@@ -343,7 +348,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Updates a Games icon.\nAccepts icon data in two formats:\n1) Raw binary data\n2) multipart/form-data with exactly one file. The Content-Digest header must match the checksum of the uploaded file data.",
+                "description": "Updates a Games icon.\nAccepts icon data in two formats:\n1) Raw binary data\n2) multipart/form-data with exactly one file. Content-Digest is optional; when omitted, the server calculates SHA-256 while saving the icon.",
                 "consumes": [
                     "image/*",
                     " multipart/form-data"
@@ -365,10 +370,9 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Checksum (RFC 9530: algorithm=base64_checksum)",
+                        "description": "Optional checksum (RFC 9530: algorithm=base64_checksum)",
                         "name": "Content-Digest",
-                        "in": "header",
-                        "required": true
+                        "in": "header"
                     },
                     {
                         "description": "Icon binary data",
@@ -391,6 +395,59 @@ const docTemplate = `{
                     },
                     "202": {
                         "description": "Icon updated"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/errormodel.Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/errormodel.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/errormodel.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/games/{slug}/launch-specs/{mode}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "games"
+                ],
+                "summary": "Get a game launch specification",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Slug",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "play, join, or host",
+                        "name": "mode",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/gamemodel.LaunchSpec"
+                        }
                     },
                     "400": {
                         "description": "Bad Request",
@@ -555,96 +612,67 @@ const docTemplate = `{
                 }
             }
         },
-        "gamemodel.Arg": {
+        "gamemodel.Capabilities": {
             "type": "object",
             "properties": {
-                "argument": {
-                    "type": "string"
+                "hostingServer": {
+                    "type": "boolean"
                 },
-                "argumentseperator": {
-                    "type": "string"
+                "joiningMultiplayer": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "gamemodel.GameListItem": {
+            "type": "object",
+            "properties": {
+                "capabilities": {
+                    "$ref": "#/definitions/gamemodel.Capabilities"
                 },
                 "createdat": {
                     "type": "string"
                 },
-                "defaultbool": {
-                    "type": "boolean"
+                "detectionHints": {
+                    "$ref": "#/definitions/gamemodel.DetectionHints"
                 },
-                "defaultfloat": {
-                    "type": "number"
+                "iconHash": {
+                    "type": "string"
                 },
-                "defaultint": {
+                "installedFileSize": {
                     "type": "integer"
                 },
-                "defaultstring": {
+                "name": {
                     "type": "string"
                 },
-                "description": {
+                "slug": {
                     "type": "string"
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "enumvalues": {
+                }
+            }
+        },
+        "gamemodel.DetectionHints": {
+            "type": "object",
+            "properties": {
+                "filePaths": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
-                "floatprecision": {
-                    "type": "integer"
-                },
-                "format": {
-                    "type": "string"
-                },
-                "maxfloat": {
-                    "type": "number"
-                },
-                "maxint": {
-                    "type": "integer"
-                },
-                "minfloat": {
-                    "type": "number"
-                },
-                "minint": {
-                    "type": "integer"
-                },
-                "orderindex": {
-                    "type": "integer"
-                },
-                "required": {
-                    "type": "boolean"
-                },
-                "role": {
-                    "type": "string"
+                "folderPaths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
-        "gamemodel.Executable": {
+        "gamemodel.LaunchOption": {
             "type": "object",
             "properties": {
-                "args": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/gamemodel.Arg"
-                    }
-                },
-                "argumentseperator": {
+                "label": {
                     "type": "string"
                 },
-                "createdat": {
-                    "type": "string"
-                },
-                "format": {
-                    "type": "string"
-                },
-                "path": {
-                    "type": "string"
-                },
-                "requiresadmin": {
-                    "type": "boolean"
-                },
-                "role": {
+                "value": {
                     "type": "string"
                 }
             }
@@ -652,13 +680,28 @@ const docTemplate = `{
         "gamemodel.Game": {
             "type": "object",
             "properties": {
+                "blobHash": {
+                    "type": "string"
+                },
+                "capabilities": {
+                    "$ref": "#/definitions/gamemodel.Capabilities"
+                },
                 "createdat": {
                     "type": "string"
                 },
-                "executables": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/gamemodel.Executable"
+                "detectionHints": {
+                    "$ref": "#/definitions/gamemodel.DetectionHints"
+                },
+                "iconHash": {
+                    "type": "string"
+                },
+                "installedFileSize": {
+                    "type": "integer"
+                },
+                "launchSpecs": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/gamemodel.LaunchSpec"
                     }
                 },
                 "name": {
@@ -669,25 +712,19 @@ const docTemplate = `{
                 }
             }
         },
-        "gamemodel.UpsertGameExecutableArgRequest": {
+        "gamemodel.LaunchParameter": {
             "type": "object",
             "properties": {
                 "argument": {
                     "type": "string"
                 },
-                "argumentseperator": {
+                "argumentSeparator": {
                     "type": "string"
                 },
-                "defaultbool": {
-                    "type": "boolean"
+                "category": {
+                    "type": "string"
                 },
-                "defaultfloat": {
-                    "type": "number"
-                },
-                "defaultint": {
-                    "type": "integer"
-                },
-                "defaultstring": {
+                "defaultValue": {
                     "type": "string"
                 },
                 "description": {
@@ -696,80 +733,71 @@ const docTemplate = `{
                 "enabled": {
                     "type": "boolean"
                 },
-                "enumvalues": {
+                "enumValues": {
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "$ref": "#/definitions/gamemodel.LaunchOption"
                     }
                 },
-                "floatprecision": {
+                "floatPrecision": {
                     "type": "integer"
                 },
-                "format": {
-                    "type": "string"
-                },
-                "maxfloat": {
+                "maxFloat": {
                     "type": "number"
                 },
-                "maxint": {
+                "maxInt": {
                     "type": "integer"
                 },
-                "minfloat": {
+                "minFloat": {
                     "type": "number"
                 },
-                "minint": {
+                "minInt": {
                     "type": "integer"
                 },
                 "name": {
                     "type": "string"
                 },
-                "orderindex": {
-                    "type": "integer"
-                },
                 "required": {
                     "type": "boolean"
                 },
-                "role": {
+                "type": {
+                    "type": "string"
+                },
+                "valueSeparator": {
                     "type": "string"
                 }
             }
         },
-        "gamemodel.UpsertGameExecutableRequest": {
+        "gamemodel.LaunchSpec": {
             "type": "object",
             "properties": {
-                "args": {
+                "executablePathRelative": {
+                    "type": "string"
+                },
+                "params": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/gamemodel.UpsertGameExecutableArgRequest"
+                        "$ref": "#/definitions/gamemodel.LaunchParameter"
                     }
-                },
-                "argumentseperator": {
-                    "type": "string"
-                },
-                "format": {
-                    "type": "string"
-                },
-                "path": {
-                    "type": "string"
-                },
-                "requiresadmin": {
-                    "type": "boolean"
-                },
-                "role": {
-                    "type": "string"
                 }
             }
         },
         "gamemodel.UpsertGameRequest": {
             "type": "object",
             "properties": {
-                "executables": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/gamemodel.UpsertGameExecutableRequest"
+                "detectionHints": {
+                    "$ref": "#/definitions/gamemodel.DetectionHints"
+                },
+                "launchSpecs": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/gamemodel.LaunchSpec"
                     }
                 },
                 "name": {
+                    "type": "string"
+                },
+                "slug": {
                     "type": "string"
                 }
             }
@@ -777,7 +805,7 @@ const docTemplate = `{
         "usermodel.UpsertUserRequest": {
             "type": "object",
             "properties": {
-                "username": {
+                "name": {
                     "type": "string"
                 }
             }
@@ -785,10 +813,10 @@ const docTemplate = `{
         "usermodel.User": {
             "type": "object",
             "properties": {
-                "ipv4Address": {
+                "ip": {
                     "type": "string"
                 },
-                "username": {
+                "name": {
                     "type": "string"
                 }
             }

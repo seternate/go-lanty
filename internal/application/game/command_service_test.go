@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"github.com/seternate/go-lanty/internal/application/asset"
 	domainasset "github.com/seternate/go-lanty/internal/domain/asset"
 	domainerr "github.com/seternate/go-lanty/internal/domain/error"
 	domaingame "github.com/seternate/go-lanty/internal/domain/game"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Mock implementations
@@ -40,9 +40,12 @@ func (m *mockGameRepository) GetGame(slug string) (*domaingame.Game, error) {
 	return game, nil
 }
 
-func (m *mockGameRepository) SaveGame(game *domaingame.Game) error {
+func (m *mockGameRepository) SaveGame(game *domaingame.Game, previousSlugs ...string) error {
 	if m.saveErr != nil {
 		return m.saveErr
+	}
+	if len(previousSlugs) > 0 && previousSlugs[0] != game.Slug {
+		delete(m.games, previousSlugs[0])
 	}
 	m.games[game.Slug] = game
 	return nil
@@ -57,7 +60,7 @@ func (m *mockGameRepository) DeleteGame(slug string) error {
 }
 
 type mockAssetService struct {
-	storeAssetFunc func(cmd asset.StoreNewAssetCommand) (*domainasset.Asset, error)
+	storeAssetFunc  func(cmd asset.StoreNewAssetCommand) (*domainasset.Asset, error)
 	deleteAssetFunc func(id uuid.UUID) error
 	getAssetFunc    func(id uuid.UUID) (*asset.AssetView, error)
 	getContentFunc  func(id uuid.UUID) (io.ReadCloser, error)
@@ -91,14 +94,14 @@ func newMockAssetService() *mockAssetService {
 
 func (m *mockAssetService) Command() asset.CommandService {
 	return &mockAssetCommandService{
-		storeFunc: m.storeAssetFunc,
+		storeFunc:  m.storeAssetFunc,
 		deleteFunc: m.deleteAssetFunc,
 	}
 }
 
 func (m *mockAssetService) Query() asset.QueryService {
 	return &mockAssetQueryService{
-		getFunc: m.getAssetFunc,
+		getFunc:        m.getAssetFunc,
 		getContentFunc: m.getContentFunc,
 	}
 }
@@ -119,7 +122,7 @@ func createMockAssetService(storeFunc func(cmd asset.StoreNewAssetCommand) (*dom
 		}
 	}
 	mock := &mockAssetService{
-		storeAssetFunc: storeFunc,
+		storeAssetFunc:  storeFunc,
 		deleteAssetFunc: deleteFunc,
 		getAssetFunc: func(id uuid.UUID) (*asset.AssetView, error) {
 			return &asset.AssetView{
@@ -138,7 +141,7 @@ func createMockAssetService(storeFunc func(cmd asset.StoreNewAssetCommand) (*dom
 		deleteFunc: mock.deleteAssetFunc,
 	}
 	queryService := &mockAssetQueryService{
-		getFunc:       mock.getAssetFunc,
+		getFunc:        mock.getAssetFunc,
 		getContentFunc: mock.getContentFunc,
 	}
 	return asset.NewService(queryService, commandService)
@@ -158,7 +161,7 @@ func (m *mockAssetCommandService) DeleteAsset(id uuid.UUID) error {
 }
 
 type mockAssetQueryService struct {
-	getFunc       func(id uuid.UUID) (*asset.AssetView, error)
+	getFunc        func(id uuid.UUID) (*asset.AssetView, error)
 	getContentFunc func(id uuid.UUID) (io.ReadCloser, error)
 }
 
@@ -173,41 +176,14 @@ func (m *mockAssetQueryService) GetAssetContent(id uuid.UUID) (io.ReadCloser, er
 func TestCommandService_UpsertGame(t *testing.T) {
 	t.Run("create new game", func(t *testing.T) {
 		repo := newMockGameRepository()
-		iconService := createMockAssetService(nil, nil)
-		blobService := createMockAssetService(nil, nil)
+		service := NewCommandService(repo, createMockAssetService(nil, nil), createMockAssetService(nil, nil))
 
-		service := NewCommandService(repo, iconService, blobService)
-
-		cmd := UpsertGameCommand{
-			Slug: "test-game",
-			Name: "Test Game",
-			Executables: []UpsertGameExecutable{
-				{
-					Role: "client",
-					Path: "/path/to/client",
-					Args: []UpsertGameExecutableArg{
-						{
-							Role:         "string",
-							Name:         "player-name",
-							Required:     boolPtr(true),
-							Argument:     "--player",
-							DefaultString: stringPtr("default-player"),
-							OrderIndex:   0,
-						},
-					},
-				},
-			},
-		}
-
-		game, created, err := service.UpsertGame(cmd)
+		game, created, err := service.UpsertGame(UpsertGameCommand{Slug: "test-game", Name: "Test Game"})
 		require.NoError(t, err)
 		assert.True(t, created)
-		assert.NotNil(t, game)
 		assert.Equal(t, "test-game", game.Slug)
 		assert.Equal(t, "Test Game", game.Name)
-		assert.Len(t, game.Execs, 1)
 
-		// Verify game was saved
 		savedGame, err := repo.GetGame("test-game")
 		require.NoError(t, err)
 		assert.Equal(t, game.Slug, savedGame.Slug)
@@ -215,107 +191,23 @@ func TestCommandService_UpsertGame(t *testing.T) {
 
 	t.Run("update existing game", func(t *testing.T) {
 		repo := newMockGameRepository()
-		iconService := createMockAssetService(nil, nil)
-		blobService := createMockAssetService(nil, nil)
-
-		// Create existing game
 		existingGame, err := domaingame.NewGame("test-game", "Old Name")
 		require.NoError(t, err)
 		repo.games["test-game"] = existingGame
+		service := NewCommandService(repo, createMockAssetService(nil, nil), createMockAssetService(nil, nil))
 
-		service := NewCommandService(repo, iconService, blobService)
-
-		cmd := UpsertGameCommand{
-			Slug: "test-game",
-			Name: "New Name",
-			Executables: []UpsertGameExecutable{
-				{
-					Role: "server",
-					Path: "/path/to/server",
-				},
-			},
-		}
-
-		game, created, err := service.UpsertGame(cmd)
+		game, created, err := service.UpsertGame(UpsertGameCommand{Slug: "test-game", Name: "New Name"})
 		require.NoError(t, err)
 		assert.False(t, created)
-		assert.NotNil(t, game)
 		assert.Equal(t, "New Name", game.Name)
-		assert.Len(t, game.Execs, 1)
 	})
 
-	t.Run("game arg creation failure", func(t *testing.T) {
-		repo := newMockGameRepository()
-		iconService := createMockAssetService(nil, nil)
-		blobService := createMockAssetService(nil, nil)
-
-		service := NewCommandService(repo, iconService, blobService)
-
-		cmd := UpsertGameCommand{
-			Slug: "test-game",
-			Name: "Test Game",
-			Executables: []UpsertGameExecutable{
-				{
-					Role: "client",
-					Path: "/path/to/client",
-					Args: []UpsertGameExecutableArg{
-						{
-							Role:      "invalid-role", // Invalid role
-							Name:      "arg",
-							Argument:  "--arg",
-							OrderIndex: 0,
-						},
-					},
-				},
-			},
-		}
-
-		game, created, err := service.UpsertGame(cmd)
-		assert.Error(t, err)
-		assert.False(t, created)
-		assert.Nil(t, game)
-		assert.Contains(t, err.Error(), "failed to create new game arg")
-	})
-
-	t.Run("game exec creation failure", func(t *testing.T) {
-		repo := newMockGameRepository()
-		iconService := createMockAssetService(nil, nil)
-		blobService := createMockAssetService(nil, nil)
-
-		service := NewCommandService(repo, iconService, blobService)
-
-		cmd := UpsertGameCommand{
-			Slug: "test-game",
-			Name: "Test Game",
-			Executables: []UpsertGameExecutable{
-				{
-					Role: "invalid-role", // Invalid role
-					Path: "/path/to/client",
-				},
-			},
-		}
-
-		game, created, err := service.UpsertGame(cmd)
-		assert.Error(t, err)
-		assert.False(t, created)
-		assert.Nil(t, game)
-		assert.Contains(t, err.Error(), "failed to create new game exec")
-	})
-
-	t.Run("repository get error (non-not-found)", func(t *testing.T) {
+	t.Run("repository get error", func(t *testing.T) {
 		repo := newMockGameRepository()
 		repo.getErr = errors.New("database error")
-		iconService := createMockAssetService(nil, nil)
-		blobService := createMockAssetService(nil, nil)
+		service := NewCommandService(repo, createMockAssetService(nil, nil), createMockAssetService(nil, nil))
 
-		service := NewCommandService(repo, iconService, blobService)
-
-		cmd := UpsertGameCommand{
-			Slug: "test-game",
-			Name: "Test Game",
-		}
-
-		game, created, err := service.UpsertGame(cmd)
+		game, created, err := service.UpsertGame(UpsertGameCommand{Slug: "test-game", Name: "Test Game"})
 		assert.Error(t, err)
 		assert.False(t, created)
 		assert.Nil(t, game)
@@ -325,17 +217,9 @@ func TestCommandService_UpsertGame(t *testing.T) {
 	t.Run("repository save error on create", func(t *testing.T) {
 		repo := newMockGameRepository()
 		repo.saveErr = errors.New("save failed")
-		iconService := createMockAssetService(nil, nil)
-		blobService := createMockAssetService(nil, nil)
+		service := NewCommandService(repo, createMockAssetService(nil, nil), createMockAssetService(nil, nil))
 
-		service := NewCommandService(repo, iconService, blobService)
-
-		cmd := UpsertGameCommand{
-			Slug: "test-game",
-			Name: "Test Game",
-		}
-
-		game, created, err := service.UpsertGame(cmd)
+		game, created, err := service.UpsertGame(UpsertGameCommand{Slug: "test-game", Name: "Test Game"})
 		assert.Error(t, err)
 		assert.False(t, created)
 		assert.Nil(t, game)
@@ -348,18 +232,9 @@ func TestCommandService_UpsertGame(t *testing.T) {
 		require.NoError(t, err)
 		repo.games["test-game"] = existingGame
 		repo.saveErr = errors.New("save failed")
+		service := NewCommandService(repo, createMockAssetService(nil, nil), createMockAssetService(nil, nil))
 
-		iconService := createMockAssetService(nil, nil)
-		blobService := createMockAssetService(nil, nil)
-
-		service := NewCommandService(repo, iconService, blobService)
-
-		cmd := UpsertGameCommand{
-			Slug: "test-game",
-			Name: "New Name",
-		}
-
-		game, created, err := service.UpsertGame(cmd)
+		game, created, err := service.UpsertGame(UpsertGameCommand{Slug: "test-game", Name: "New Name"})
 		assert.Error(t, err)
 		assert.False(t, created)
 		assert.Nil(t, game)
@@ -371,112 +246,20 @@ func TestCommandService_UpsertGame(t *testing.T) {
 		existingGame, err := domaingame.NewGame("test-game", "Old Name")
 		require.NoError(t, err)
 		repo.games["test-game"] = existingGame
+		service := NewCommandService(repo, createMockAssetService(nil, nil), createMockAssetService(nil, nil))
 
-		iconService := createMockAssetService(nil, nil)
-		blobService := createMockAssetService(nil, nil)
-
-		service := NewCommandService(repo, iconService, blobService)
-
-		cmd := UpsertGameCommand{
-			Slug: "test-game",
-			Name: "", // Empty name should fail validation
-		}
-
-		game, created, err := service.UpsertGame(cmd)
+		game, created, err := service.UpsertGame(UpsertGameCommand{Slug: "test-game", Name: ""})
 		assert.Error(t, err)
 		assert.False(t, created)
 		assert.Nil(t, game)
 		assert.Contains(t, err.Error(), "failed to update game name")
-	})
-
-	t.Run("duplicate executable roles", func(t *testing.T) {
-		repo := newMockGameRepository()
-		iconService := createMockAssetService(nil, nil)
-		blobService := createMockAssetService(nil, nil)
-
-		service := NewCommandService(repo, iconService, blobService)
-
-		cmd := UpsertGameCommand{
-			Slug: "test-game",
-			Name: "Test Game",
-			Executables: []UpsertGameExecutable{
-				{
-					Role: "client",
-					Path: "/path/to/client1",
-				},
-				{
-					Role: "client", // Duplicate role
-					Path: "/path/to/client2",
-				},
-			},
-		}
-
-		game, created, err := service.UpsertGame(cmd)
-		assert.Error(t, err)
-		assert.False(t, created)
-		assert.Nil(t, game)
-		assert.Contains(t, err.Error(), "failed to validate executables")
-
-		// Verify it's a validation error
-		var validationErr domainerr.Validation
-		assert.ErrorAs(t, err, &validationErr)
-
-		// Verify the error contains information about duplicate roles
-		assert.Contains(t, err.Error(), "duplicate role found")
-		assert.Contains(t, err.Error(), "role=client")
-	})
-
-	t.Run("multiple duplicate executable roles", func(t *testing.T) {
-		repo := newMockGameRepository()
-		iconService := createMockAssetService(nil, nil)
-		blobService := createMockAssetService(nil, nil)
-
-		service := NewCommandService(repo, iconService, blobService)
-
-		cmd := UpsertGameCommand{
-			Slug: "test-game",
-			Name: "Test Game",
-			Executables: []UpsertGameExecutable{
-				{
-					Role: "client",
-					Path: "/path/to/client1",
-				},
-				{
-					Role: "server",
-					Path: "/path/to/server1",
-				},
-				{
-					Role: "client", // First duplicate
-					Path: "/path/to/client2",
-				},
-				{
-					Role: "server", // Second duplicate
-					Path: "/path/to/server2",
-				},
-			},
-		}
-
-		game, created, err := service.UpsertGame(cmd)
-		assert.Error(t, err)
-		assert.False(t, created)
-		assert.Nil(t, game)
-		assert.Contains(t, err.Error(), "failed to validate executables")
-
-		// Verify it's a validation error
-		var validationErr domainerr.Validation
-		assert.ErrorAs(t, err, &validationErr)
-
-		// Verify the error contains information about duplicate roles
-		assert.Contains(t, err.Error(), "duplicate role found")
-		assert.Contains(t, err.Error(), "role=client")
-		assert.Contains(t, err.Error(), "role=server")
 	})
 }
 
 func TestCommandService_DeleteGame(t *testing.T) {
 	t.Run("success with assets", func(t *testing.T) {
 		repo := newMockGameRepository()
-		
+
 		// Create game with assets
 		game, err := domaingame.NewGame("test-game", "Test Game")
 		require.NoError(t, err)
@@ -844,12 +627,4 @@ func TestCommandService_StoreNewAsset(t *testing.T) {
 		assert.False(t, created)
 		assert.Contains(t, err.Error(), "failed to save updated game to repository")
 	})
-}
-
-func boolPtr(b bool) *bool {
-	return &b
-}
-
-func stringPtr(s string) *string {
-	return &s
 }

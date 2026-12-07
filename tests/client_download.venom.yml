@@ -1,0 +1,21 @@
+name: Client Download API Tests
+
+vars:
+  url: http://localhost:8080
+
+testcases:
+- name: GET client download - Configured archive or informative not found
+  steps:
+  - type: exec
+    script: |
+      BODY=$(mktemp)
+      HEADERS=$(mktemp)
+      trap 'rm -f "$BODY" "$HEADERS"' EXIT
+      STATUS=$(curl -sS -D "$HEADERS" -o "$BODY" -w '%{http_code}' "{{.url}}/api/v1/client/download") || exit 1
+      case "$STATUS" in
+        200) grep -qi '^Content-Disposition: attachment;' "$HEADERS" && [ -s "$BODY" ] ;;
+        404) grep -q 'client download is not configured' "$BODY" ;;
+        *) exit 1 ;;
+      esac
+    assertions:
+    - result.code ShouldEqual 0

@@ -30,80 +30,25 @@ func NewCommandService(repository game.GameRepository, iconAssetService *asset.S
 }
 
 func (service *commandServiceImpl) UpsertGame(cmd UpsertGameCommand) (*game.Game, bool, error) {
-	seenRoles := make(map[string]bool)
-	validationErrors := domainerr.ValidationErrs()
-
-	for _, executable := range cmd.Executables {
-		if seenRoles[executable.Role] {
-			validationErrors.Wrap(domainerr.ValidationErr("executables", "duplicate role found").WithGot("role=%s", executable.Role))
-		}
-		seenRoles[executable.Role] = true
+	targetSlug := cmd.NewSlug
+	if targetSlug == "" {
+		targetSlug = cmd.Slug
 	}
-
-	if validationErrors.HasErrors() {
-		return nil, false, fmt.Errorf("failed to validate executables for slug=%s: %w", cmd.Slug, validationErrors)
-	}
-
-	executables := make([]*game.GameExec, 0, len(cmd.Executables))
-	for _, executable := range cmd.Executables {
-		args := make([]game.GameArg, 0, len(executable.Args))
-		for _, arg := range executable.Args {
-			gameArg, err := game.NewGameArg(game.GameArgInput{
-				Role:           arg.Role,
-				Name:           arg.Name,
-				Required:       arg.Required,
-				Enabled:        arg.Enabled,
-				Format:         arg.Format,
-				ArgSeparator:   arg.ArgumentSeparator,
-				Arg:            arg.Argument,
-				Description:    arg.Description,
-				DefaultString:  arg.DefaultString,
-				DefaultBool:    arg.DefaultBool,
-				DefaultInt:     arg.DefaultInt,
-				DefaultFloat:   arg.DefaultFloat,
-				Enums:          arg.EnumValues,
-				MinInt:         arg.MinInt,
-				MaxInt:         arg.MaxInt,
-				MinFloat:       arg.MinFloat,
-				MaxFloat:       arg.MaxFloat,
-				FloatPrecision: arg.FloatPrecision,
-				OrderIndex:     arg.OrderIndex,
-			})
-			if err != nil {
-				return nil, false, fmt.Errorf("failed to create new game arg for slug=%s: %w", cmd.Slug, err)
-			}
-
-			args = append(args, gameArg)
+	if cmd.LaunchSpecs != nil {
+		if err := game.ValidateLaunchSpecs(*cmd.LaunchSpecs); err != nil {
+			return nil, false, err
 		}
-
-		exec, err := game.NewGameExec(
-			executable.Path,
-			executable.Role,
-			game.WithRequiresAdmin(executable.RequiresAdmin),
-			game.WithFormat(executable.Format),
-			game.WithArgSeperator(executable.ArgumentSeperator),
-			game.WithArgs(args...),
-		)
-		if err != nil {
-			return nil, false, fmt.Errorf("failed to create new game exec for slug=%s: %w", cmd.Slug, err)
-		}
-
-		executables = append(executables, exec)
 	}
-
 	existingGame, err := service.repository.GetGame(cmd.Slug)
 	if err != nil {
 		var notFound domainerr.NotFound
 		if errors.As(err, &notFound) {
-			newGame, err := game.NewGame(cmd.Slug, cmd.Name)
+			newGame, err := game.NewGame(targetSlug, cmd.Name)
 			if err != nil {
 				return nil, false, fmt.Errorf("failed to create new game: %w", err)
 			}
 
-			for _, executable := range executables {
-				newGame.SetExecutable(*executable)
-			}
-
+			applyClientFields(newGame, cmd)
 			err = service.repository.SaveGame(newGame)
 			if err != nil {
 				return nil, false, fmt.Errorf("failed to save new game to repository: %w", err)
@@ -114,16 +59,17 @@ func (service *commandServiceImpl) UpsertGame(cmd UpsertGameCommand) (*game.Game
 		return nil, false, fmt.Errorf("failed to get game from repository: %w", err)
 	}
 
+	applyClientFields(existingGame, cmd)
+	err = existingGame.SetSlug(targetSlug)
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to update game slug: %w", err)
+	}
 	err = existingGame.SetName(cmd.Name)
 	if err != nil {
 		return nil, false, fmt.Errorf("failed to update game name: %w", err)
 	}
 
-	for _, executable := range executables {
-		existingGame.SetExecutable(*executable)
-	}
-
-	err = service.repository.SaveGame(existingGame)
+	err = service.repository.SaveGame(existingGame, cmd.Slug)
 	if err != nil {
 		return nil, false, fmt.Errorf("failed to save updated game to repository: %w", err)
 	}
@@ -207,6 +153,9 @@ func (service *commandServiceImpl) StoreNewAsset(cmd StoreNewAssetCommand) (bool
 	}
 
 	oldAsset := updateGame.SetAsset(*gameAsset)
+	if cmd.Role == game.GAME_ASSET_ROLE_BLOB {
+		updateGame.InstalledFileSize = int64(newAsset.Size)
+	}
 	created := true
 	if oldAsset != nil {
 		err = assetService.Command.DeleteAsset(oldAsset.AssetID)
@@ -222,4 +171,14 @@ func (service *commandServiceImpl) StoreNewAsset(cmd StoreNewAssetCommand) (bool
 	}
 
 	return created, nil
+}
+
+func applyClientFields(g *game.Game, cmd UpsertGameCommand) {
+	if cmd.DetectionHints != nil {
+		g.DetectionHints = *cmd.DetectionHints
+	}
+	if cmd.LaunchSpecs != nil {
+		g.LaunchSpecs = *cmd.LaunchSpecs
+	}
+	g.Capabilities = game.CapabilitiesFromLaunchSpecs(g.LaunchSpecs)
 }
