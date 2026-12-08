@@ -2,12 +2,12 @@ name: Go
 
 on:
   push:
-    branches: 
+    branches:
     - main
     tags:
     - v*
   pull_request:
-    branches: 
+    branches:
     - main
 
 jobs:
@@ -21,14 +21,13 @@ jobs:
     - name: Setup Golang
       uses: actions/setup-go@v4
       with:
-        go-version: '1.21'
+        go-version-file: go.mod
     - name: Setup build environment
       run: sudo apt-get update && sudo apt-get install -y --no-install-recommends --no-install-suggests gcc-mingw-w64-x86-64
     - name: Build
-      run: GOOS=windows CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc-win32 go build -o ./build/lanty-server.exe -v ./cmd
+      run: GOOS=windows CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc-win32 go build -o ./build/lanty-server.exe -v ./cmd/lantyd
     - name: Package
       run: |
-        cp ./settings.yaml ./build
         mkdir ./build/game-config ./build/game-icon ./build/game-data ./build/download
         touch ./build/game-config/.keep-me ./build/game-icon/.keep-me ./build/game-data/.keep-me ./build/download/.keep-me
     - name: Upload artifact
@@ -53,7 +52,7 @@ jobs:
         files: ./lanty-server
         dest: lanty-server.zip
     - name: Create Release
-      if: 
+      if:
       uses: softprops/action-gh-release@v1
       with:
         files: |
